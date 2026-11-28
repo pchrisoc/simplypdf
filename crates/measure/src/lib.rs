@@ -738,6 +738,13 @@ pub fn normalize_ids(doc: &mut Document) -> Result<usize> {
         let (reference, _) = annot(doc, m.page, m.index)?;
         changes.push((reference, id));
     }
+    // A shared annotation reference cannot represent two independent row identities.
+    let mut targets = std::collections::HashSet::new();
+    for (reference, _) in &changes {
+        if !targets.insert(*reference) {
+            return Err(invalid("measurement annotation is referenced more than once"));
+        }
+    }
     let count = changes.len();
     for (reference, id) in changes {
         doc.update_dict(reference, |d| d.set(b"NM".to_vec(), PdfString::text(&id))).map_err(|e| invalid(&e.to_string()))?;
