@@ -947,3 +947,20 @@ fn invisible_row_ids_are_repaired_without_changing_visible_unicode_ids() {
     assert!(csv_checked(&listing).is_ok());
     assert_eq!(normalize_ids(&mut doc).unwrap(), 0);
 }
+
+#[test]
+fn shared_measurement_reference_keeps_persistent_identity() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "shared-row".into() }).unwrap();
+    let page = simplypdf_model::pages(&doc)[0].obj;
+    let p = simplypdf_model::pages(&doc);
+    let mut entries = doc.resolve(p[0].dict.get(b"Annots").unwrap()).as_array().unwrap().clone();
+    entries.push(entries[0].clone());
+    doc.update_dict(page, |p| p.set(b"Annots".to_vec(), Object::Array(entries))).unwrap();
+    assert_eq!(list(&doc).measurements.len(), 1);
+    assert_eq!(normalize_ids(&mut doc).unwrap(), 0);
+    assert_eq!(list(&doc).measurements[0].id, "shared-row");
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(list(&reopened).measurements[0].id, "shared-row");
+}
