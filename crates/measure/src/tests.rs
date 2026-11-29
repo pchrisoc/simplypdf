@@ -964,3 +964,21 @@ fn shared_measurement_reference_keeps_persistent_identity() {
     assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
     assert_eq!(list(&reopened).measurements[0].id, "shared-row");
 }
+
+#[test]
+fn shared_legacy_measurement_is_repaired_once_before_export() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "".into() }).unwrap();
+    let page = simplypdf_model::pages(&doc)[0].obj;
+    let pages = simplypdf_model::pages(&doc);
+    let mut entries = doc.resolve(pages[0].dict.get(b"Annots").unwrap()).as_array().unwrap().clone();
+    entries.push(entries[0].clone());
+    doc.update_dict(page, |p| p.set(b"Annots".to_vec(), Object::Array(entries))).unwrap();
+    let (listing, changes) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changes, 1);
+    assert_eq!(listing.measurements.len(), 1);
+    let id = listing.measurements[0].id.clone();
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(list(&reopened).measurements[0].id, id);
+}
