@@ -815,6 +815,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn checked_csv_export_preserves_incomplete_notice() {
+        let listing = measure::Listing { truncated: true, ..Default::default() };
+        let expected = measure::csv_checked(&listing).expect("valid empty listing");
+        let (csv, notice) = checked_csv_export(listing).expect("checked export");
+        assert_eq!(csv, expected);
+        assert!(notice.contains("incomplete"));
+    }
+
+    #[test]
     fn takeoff_export_success_notice_reports_incomplete_scans() {
         let complete = measure::Listing::default();
         assert!(!export_success_notice(&complete).contains("incomplete"));
