@@ -686,7 +686,8 @@ pub fn list(doc: &Document) -> Listing {
 }
 // Control characters cannot safely serve as durable spreadsheet row keys.
 fn valid_row_id(id: &str) -> bool {
-    !id.trim().is_empty()
+    !id.is_empty()
+        && id.trim() == id
         // CSV formula escaping must not change the persistent row key.
         && !id.trim_start().starts_with(['=', '+', '-', '@', '\''])
         && !id
