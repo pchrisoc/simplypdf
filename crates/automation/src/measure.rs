@@ -224,13 +224,13 @@ impl Automation {
         if !Path::new(out).extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx")) {
             return Err(ToolError::InvalidArgs("out must end in .xlsx".into()));
         }
+        let doc = self.doc(a)?;
+        let all = doc.measurements_for_export().map_err(failed)?;
+        let status = measure::snapshot_status(&all, published).map_err(failed)?;
         let target = self.resolve(out, true)?;
         if target.exists() {
             return Err(failed(format!("{} already exists; choose a new workbook path", target.display())));
         }
-        let doc = self.doc(a)?;
-        let all = doc.measurements_for_export().map_err(failed)?;
-        let status = measure::snapshot_status(&all, published).map_err(failed)?;
         measure::xlsx::write_new_checked(&target, &all).map_err(failed)?;
         Ok(
             json!({"schema_version":measure::TAKEOFF_SCHEMA_VERSION,"path":target,"count":all.measurements.len(),"unsupported":all.unsupported.len(),"truncated":all.truncated,"fingerprint":status.fingerprint,"needs_refresh":status.needs_refresh,"publication_state":status.publication_state}),
