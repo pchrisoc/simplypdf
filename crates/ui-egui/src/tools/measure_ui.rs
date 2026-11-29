@@ -692,15 +692,23 @@ fn export_success_notice(listing: &measure::Listing) -> String {
 pub(crate) fn export_workbook(app: &mut SimplyPDFApp) {
     let Some((_, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
-    let listing = match doc.measurements_for_export() {
-        Ok(listing) => listing,
+    match doc.measurements_for_export() {
+        Ok(_) => (),
         Err(error) => {
             app.notify(error);
             return;
         }
     };
-    let notice = export_success_notice(&listing);
     let write = move |app: &mut SimplyPDFApp, mut path: std::path::PathBuf| {
+        // The save dialog is asynchronous: recheck the original document before publishing.
+        let listing = match app.session.get(id).ok_or_else(|| "no such document".to_string()).and_then(|doc| doc.measurements_for_export()) {
+            Ok(listing) => listing,
+            Err(error) => {
+                app.notify(error);
+                return;
+            }
+        };
+        let notice = export_success_notice(&listing);
         if !path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx")) {
             path.set_extension("xlsx");
         }
