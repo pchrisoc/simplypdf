@@ -351,3 +351,9 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 - PR #96: head `138c62037321dd6995be9bdaf23416f6f5bff329` failed Ubuntu CI run [46223314163](https://github.com/pchrisoc/simplypdf/actions/runs/46223314163) at Clippy with E0596: `writable` returns a copy-on-write document, not a mutable document. Windows ARM64 and FreeBSD also failed; Nix and SonarCloud passed.
 - Source commit `3a3990b69c6fb0beca0cb7104148c4fe542ed613` checks pending repairs before cloning and uses `Cow::to_mut` only when migration is required. Test commit `81b44c8a29011e2692bf00ec78df7d7b29939382` extends the save regression to full saves and checks that the live graph remains unchanged.
 - Tests not executed locally; verify exact-head CI. Next inspect `crates/measure/src/lib.rs` (`prepare_export_with_changes`) and its desktop and automation callers for stable downstream CSV/XLSX identity. Keep ENG-08.01 unchecked until acceptance.
+
+## 2026-11-29 — ENG-08.01 spreadsheet row keys
+
+- All five PR #96 workflows passed on `c5bb057d30256953e4a19004e2a97f7f924ee1cb`.
+- Source `1e22c43158fe609533a21efcc6d2205f254b7004` rejects formula-like and apostrophe-prefixed IDs whose spreadsheet representation can be ambiguous. Regression `1cd7c6733dd60bd8d4156afee4ebe996e4504820` covers migration and stable CSV after PDF reopen.
+- Verify new-head CI; next inspect export callers of `prepare_export_with_changes` and `crates/engine/src/session/save.rs` for publication persistence. Keep README unchecked until end-to-end acceptance.
