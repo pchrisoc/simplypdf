@@ -687,7 +687,9 @@ pub fn list(doc: &Document) -> Listing {
 // Control characters cannot safely serve as durable spreadsheet row keys.
 fn valid_row_id(id: &str) -> bool {
     !id.trim().is_empty()
-        && !id.chars().any(|ch| ch.is_control() || matches!(ch, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}'))
+        && !id
+            .chars()
+            .any(|ch| ch.is_control() || matches!(ch, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}'))
 }
 
 /// Assign persistent, unique PDF /NM names to measurements imported without them or
@@ -702,9 +704,8 @@ pub fn normalize_ids(doc: &mut Document) -> Result<usize> {
     let mut reserved: std::collections::HashSet<String> =
         listing.measurements.iter().map(|m| m.id.clone()).filter(|id| !id.trim().is_empty()).collect();
     let measurement_positions: std::collections::HashSet<(usize, usize)> = listing.measurements.iter().map(|m| (m.page, m.index)).collect();
-    let measurement_refs: std::collections::HashSet<_> = listing.measurements.iter()
-        .filter_map(|m| annot(doc, m.page, m.index).ok().map(|(reference, _)| reference))
-        .collect();
+    let measurement_refs: std::collections::HashSet<_> =
+        listing.measurements.iter().filter_map(|m| annot(doc, m.page, m.index).ok().map(|(reference, _)| reference)).collect();
     let mut other_ids = std::collections::HashSet::new();
     for (page_index, page) in simplypdf_model::pages(doc).into_iter().enumerate() {
         let Some(annots) = page.dict.get(b"Annots") else { continue };
