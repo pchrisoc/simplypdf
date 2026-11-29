@@ -345,3 +345,9 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 
 
 - ENG-08.01 follow-up (PR #96): reject invisible formatting marks in row IDs (7e0d6fe8), with migration/idempotence and visible Unicode regression coverage (353a5fb0). CI not yet verified. Next: desktop save integration and downstream XLSX/automation identity checks; resolve URL dependency audit without suppressing advisories. Keep README unchecked.
+
+## 2026-11-28 — ENG-08.01 save CI repair
+
+- PR #96: head `138c62037321dd6995be9bdaf23416f6f5bff329` failed Ubuntu CI run [46223314163](https://github.com/pchrisoc/simplypdf/actions/runs/46223314163) at Clippy with E0596: `writable` returns a copy-on-write document, not a mutable document. Windows ARM64 and FreeBSD also failed; Nix and SonarCloud passed.
+- Source commit `3a3990b69c6fb0beca0cb7104148c4fe542ed613` checks pending repairs before cloning and uses `Cow::to_mut` only when migration is required. Test commit `81b44c8a29011e2692bf00ec78df7d7b29939382` extends the save regression to full saves and checks that the live graph remains unchanged.
+- Tests not executed locally; verify exact-head CI. Next inspect `crates/measure/src/lib.rs` (`prepare_export_with_changes`) and its desktop and automation callers for stable downstream CSV/XLSX identity. Keep ENG-08.01 unchecked until acceptance.
