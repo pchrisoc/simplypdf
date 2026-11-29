@@ -748,43 +748,50 @@ pub(crate) fn command(app: &mut SimplyPDFApp, id: &str) {
         export_csv(app);
     }
 }
+fn checked_csv_export(listing: measure::Listing) -> Result<(String, String), String> {
+    let csv = measure::csv_checked(&listing).map_err(|error| error.to_string())?;
+    Ok((csv, export_success_notice(&listing)))
+}
+
 pub(crate) fn export_csv(app: &mut SimplyPDFApp) {
     let Some((_, id)) = app.active_ids() else { return };
-    let result = app.session.get(id).ok_or_else(|| "no such document".to_string()).and_then(|d| d.measurements_for_export());
-    match result {
-        Err(e) => app.notify(&e),
-        Ok(listing) => {
-            let csv = match measure::csv_checked(&listing) {
-                Ok(csv) => csv,
-                Err(e) => {
-                    app.notify(e.to_string());
+    let prepare = move |app: &SimplyPDFApp| {
+        app.session.get(id).ok_or_else(|| "no such document".to_string()).and_then(|doc| doc.measurements_for_export()).and_then(checked_csv_export)
+    };
+    let (_csv, _notice) = match prepare(app) {
+        Ok(result) => result,
+        Err(error) => {
+            app.notify(error);
+            return;
+        }
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let write = move |app: &mut SimplyPDFApp, path: std::path::PathBuf| {
+            let (csv, notice) = match prepare(app) {
+                Ok(result) => result,
+                Err(error) => {
+                    app.notify(error);
                     return;
                 }
             };
-            let notice = export_success_notice(&listing);
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let write = move |app: &mut SimplyPDFApp, path: std::path::PathBuf| match simplypdf_platform::staging::write_new_atomically(
-                    &path,
-                    csv.as_bytes(),
-                ) {
-                    Ok(()) => app.notify(notice),
-                    Err(e) => app.notify(e.to_string()),
-                };
-                match app.export_dir_override.as_ref().map(|d| std::path::PathBuf::from(d).join("measurements.csv")) {
-                    Some(path) => write(app, path),
-                    None => {
-                        let dialog = rfd::AsyncFileDialog::new().set_file_name("measurements.csv").add_filter_any_case("CSV", &["csv"]);
-                        app.ask_one(crate::pickers::Ask::Save(dialog), None, write);
-                    }
-                }
-            }
-            #[cfg(target_arch = "wasm32")]
-            match crate::editing::download("measurements.csv", csv.as_bytes()) {
+            match simplypdf_platform::staging::write_new_atomically(&path, csv.as_bytes()) {
                 Ok(()) => app.notify(notice),
-                Err(e) => app.notify(&e),
+                Err(error) => app.notify(error.to_string()),
+            }
+        };
+        match app.export_dir_override.as_ref().map(|d| std::path::PathBuf::from(d).join("measurements.csv")) {
+            Some(path) => write(app, path),
+            None => {
+                let dialog = rfd::AsyncFileDialog::new().set_file_name("measurements.csv").add_filter_any_case("CSV", &["csv"]);
+                app.ask_one(crate::pickers::Ask::Save(dialog), None, write);
             }
         }
+    }
+    #[cfg(target_arch = "wasm32")]
+    match crate::editing::download("measurements.csv", _csv.as_bytes()) {
+        Ok(()) => app.notify(_notice),
+        Err(error) => app.notify(&error),
     }
 }
 
