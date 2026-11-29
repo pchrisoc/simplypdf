@@ -725,6 +725,14 @@ pub fn normalize_ids(doc: &mut Document) -> Result<usize> {
             }
         }
     }
+    // Count supported row references before choosing which IDs to preserve.
+    // Even a single repair would mutate both rows if they share an annotation.
+    let mut row_refs = std::collections::HashMap::new();
+    for m in &listing.measurements {
+        if let Ok((reference, _)) = annot(doc, m.page, m.index) {
+            *row_refs.entry(reference).or_insert(0usize) += 1;
+        }
+    }
     let mut seen = std::collections::HashSet::new();
     let mut next = 1usize;
     let mut changes = Vec::new();
@@ -747,7 +755,7 @@ pub fn normalize_ids(doc: &mut Document) -> Result<usize> {
     // A shared annotation reference cannot represent two independent row identities.
     let mut targets = std::collections::HashSet::new();
     for (reference, _) in &changes {
-        if !targets.insert(*reference) {
+        if row_refs.get(reference).copied().unwrap_or(0) > 1 || !targets.insert(*reference) {
             return Err(invalid("measurement annotation is referenced more than once"));
         }
     }
