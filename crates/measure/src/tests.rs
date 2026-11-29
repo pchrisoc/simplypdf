@@ -982,3 +982,19 @@ fn shared_legacy_measurement_is_repaired_once_before_export() {
     assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
     assert_eq!(list(&reopened).measurements[0].id, id);
 }
+
+#[test]
+fn spreadsheet_ambiguous_row_ids_are_migrated_before_publication() {
+    let mut doc = fixture("", "", &[]);
+    for id in ["=row", "'=row", " +row", "-row", "@row", "safe-row"] {
+        add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: id.into() }).unwrap();
+    }
+    assert!(csv_checked(&list(&doc)).is_err());
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 5);
+    assert_eq!(listing.measurements[5].id, "safe-row");
+    assert!(csv_checked(&listing).is_ok());
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(csv_checked(&list(&reopened)).unwrap(), csv_checked(&listing).unwrap());
+}
