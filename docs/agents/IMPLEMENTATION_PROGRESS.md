@@ -357,3 +357,9 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 - All five PR #96 workflows passed on `c5bb057d30256953e4a19004e2a97f7f924ee1cb`.
 - Source `1e22c43158fe609533a21efcc6d2205f254b7004` rejects formula-like and apostrophe-prefixed IDs whose spreadsheet representation can be ambiguous. Regression `1cd7c6733dd60bd8d4156afee4ebe996e4504820` covers migration and stable CSV after PDF reopen.
 - Verify new-head CI; next inspect export callers of `prepare_export_with_changes` and `crates/engine/src/session/save.rs` for publication persistence. Keep README unchecked until end-to-end acceptance.
+
+## 2026-11-29 — ENG-08.01 downstream export gate
+
+- All five workflows passed on PR #96 head `c3162168bc4aea6aaa92f09f0598e893c7f0f8de`.
+- Source `dea793c0cef3d8ddc4b5b25351b682620f2e2fa0` gates shared engine exports on pending identity repairs, preserving read-only viewing and copying permission checks. Regression `8c9d71f10893dbf456079090d97fe52a2cb141ca` checks refusal before save confirmation and stable CSV after confirmation.
+- Verify exact-head CI; next inspect `crates/automation/src/measure.rs` and `crates/ui-egui/src/tools/measure_ui.rs` for end-to-end CSV/XLSX refusal and retry coverage, including signed and restricted documents. Keep README unchecked until acceptance.
