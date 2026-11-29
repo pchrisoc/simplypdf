@@ -6039,6 +6039,36 @@ fn guard_turns_a_panic_into_an_error() {
 }
 
 #[test]
+fn save_persists_imported_measurement_identity_without_mutating_live_graph() {
+    let mut session = Session::default();
+    let id = session.open("plan.pdf", None, Arc::new(fixture(1)), None).unwrap();
+    let m = measure::NewMeasurement {
+        hvac: None,
+        page: 0,
+        kind: measure::Kind::Distance,
+        points: vec![[10.0, 20.0], [40.0, 60.0]],
+        scale: measure::Scale::new(0.1, "m", 2).unwrap(),
+        style: Style::default(),
+        label: "Wall".into(),
+        author: "Tester".into(),
+    };
+    session.apply(id, Edit::AddMeasurement(m)).unwrap();
+    let mut cos = session.get(id).unwrap().editor.as_ref().unwrap().cos.clone();
+    let page = simplypdf_model::pages(&cos).remove(0);
+    let annots = cos.resolve(page.dict.get(b"Annots").unwrap());
+    let reference = annots.as_array().unwrap()[0].as_ref().unwrap();
+    cos.update_dict(reference, |d| d.set(b"NM".to_vec(), simplypdf_cos::PdfString::text(""))).unwrap();
+    let imported = Arc::new(simplypdf_cos::write_full(&cos, &simplypdf_cos::SaveOptions::default()).unwrap());
+    let id = session.open("imported.pdf", None, imported, None).unwrap();
+    let saved = session.save_bytes(id).unwrap();
+    let reopened = simplypdf_cos::Document::open(saved.clone()).unwrap();
+    assert_eq!(measure::pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(measure::pending_id_repairs(&session.get(id).unwrap().editor.as_ref().unwrap().cos).unwrap(), 1);
+    session.mark_saved(id, saved.clone(), None).unwrap();
+    assert_eq!(session.save_bytes(id).unwrap(), saved);
+}
+
+#[test]
 fn measurement_edits_are_transactional_and_honour_annotation_permissions() {
     let mut session = Session::default();
     let id = session.open("plan.pdf", None, Arc::new(fixture(1)), None).unwrap();
