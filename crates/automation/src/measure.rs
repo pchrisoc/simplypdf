@@ -201,9 +201,10 @@ impl Automation {
         Ok(json!({"snap":snap,"truncated":geometry.truncated,"intersection_limited":intersection_limited,"segments":geometry.segments.len()}))
     }
     pub(crate) fn measurement_export(&self, a: &Args) -> Result<Value> {
+        let published = a.opt_str("published_fingerprint")?;
         let all = self.doc(a)?.measurements_for_export().map_err(failed)?;
         let csv = measure::csv_checked(&all).map_err(failed)?;
-        let status = measure::snapshot_status(&all, a.opt_str("published_fingerprint")?).map_err(failed)?;
+        let status = measure::snapshot_status(&all, published).map_err(failed)?;
         let target = self.resolve(a.str("out")?, true)?;
         simplypdf_platform::staging::write_new_atomically(&target, csv.as_bytes()).map_err(failed)?;
         Ok(
@@ -218,6 +219,7 @@ impl Automation {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn takeoff_export_xlsx(&self, a: &Args) -> Result<Value> {
+        let published = a.opt_str("published_fingerprint")?;
         let out = a.str("out")?;
         if !Path::new(out).extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx")) {
             return Err(ToolError::InvalidArgs("out must end in .xlsx".into()));
@@ -228,7 +230,7 @@ impl Automation {
         }
         let doc = self.doc(a)?;
         let all = doc.measurements_for_export().map_err(failed)?;
-        let status = measure::snapshot_status(&all, a.opt_str("published_fingerprint")?).map_err(failed)?;
+        let status = measure::snapshot_status(&all, published).map_err(failed)?;
         measure::xlsx::write_new_checked(&target, &all).map_err(failed)?;
         Ok(
             json!({"schema_version":measure::TAKEOFF_SCHEMA_VERSION,"path":target,"count":all.measurements.len(),"unsupported":all.unsupported.len(),"truncated":all.truncated,"fingerprint":status.fingerprint,"needs_refresh":status.needs_refresh,"publication_state":status.publication_state}),
