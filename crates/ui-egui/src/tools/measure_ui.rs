@@ -680,6 +680,13 @@ fn panel_body(app: &mut SimplyPDFApp, ui: &mut egui::Ui, t: &Tokens) {
     }
 }
 
+// Resolve the original document at publication time, never the active tab.
+fn checked_export_listing(
+    prepare: Option<impl FnOnce() -> Result<measure::Listing, String>>,
+) -> Result<measure::Listing, String> {
+    prepare.ok_or_else(|| "no such document".to_string())?()
+}
+
 fn export_success_notice(listing: &measure::Listing) -> String {
     if listing.truncated || !listing.unsupported.is_empty() {
         tl!("Saved an incomplete takeoff export. Some measurements were omitted.").to_string()
@@ -701,7 +708,7 @@ pub(crate) fn export_workbook(app: &mut SimplyPDFApp) {
     };
     let write = move |app: &mut SimplyPDFApp, mut path: std::path::PathBuf| {
         // The save dialog is asynchronous: recheck the original document before publishing.
-        let listing = match app.session.get(id).ok_or_else(|| "no such document".to_string()).and_then(|doc| doc.measurements_for_export()) {
+        let listing = match checked_export_listing(app.session.get(id).map(|doc| || doc.measurements_for_export())) {
             Ok(listing) => listing,
             Err(error) => {
                 app.notify(error);
@@ -756,7 +763,7 @@ fn checked_csv_export(listing: measure::Listing) -> Result<(String, String), Str
 pub(crate) fn export_csv(app: &mut SimplyPDFApp) {
     let Some((_, id)) = app.active_ids() else { return };
     let prepare = move |app: &SimplyPDFApp| {
-        app.session.get(id).ok_or_else(|| "no such document".to_string()).and_then(|doc| doc.measurements_for_export()).and_then(checked_csv_export)
+        checked_export_listing(app.session.get(id).map(|doc| || doc.measurements_for_export())).and_then(checked_csv_export)
     };
     let (_csv, _notice) = match prepare(app) {
         Ok(result) => result,
@@ -813,6 +820,16 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn delayed_export_rejects_closed_or_unpublishable_document() {
+        let closed = checked_export_listing(None::<fn() -> Result<measure::Listing, String>>);
+        assert_eq!(closed.err().as_deref(), Some("no such document"));
+        let changed = checked_export_listing(Some(|| Err("identity repair required".to_string())));
+        assert_eq!(changed.err().as_deref(), Some("identity repair required"));
+        let current = checked_export_listing(Some(|| Ok(measure::Listing::default())));
+        assert!(current.is_ok());
+    }
 
     #[test]
     fn checked_csv_export_preserves_incomplete_notice() {
