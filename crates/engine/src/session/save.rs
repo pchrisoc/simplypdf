@@ -340,9 +340,12 @@ impl Session {
 }
 
 // Repair only on the detached save graph, never on signed or restricted documents.
-fn normalize_save_ids(doc: &crate::Document, cos: &mut simplypdf_cos::Document) -> Result<usize, EditError> {
+fn normalize_save_ids(doc: &crate::Document, cos: &mut std::borrow::Cow<'_, simplypdf_cos::Document>) -> Result<usize, EditError> {
     if doc.is_signed() || doc.permissions().is_some_and(|p| !p.owner) {
         return Ok(0);
     }
-    simplypdf_measure::normalize_ids(cos).map_err(|e| EditError::Write(e.to_string()))
+    if simplypdf_measure::pending_id_repairs(cos).map_err(|e| EditError::Write(e.to_string()))? == 0 {
+        return Ok(0);
+    }
+    simplypdf_measure::normalize_ids(cos.to_mut()).map_err(|e| EditError::Write(e.to_string()))
 }
