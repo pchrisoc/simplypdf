@@ -681,9 +681,7 @@ fn panel_body(app: &mut SimplyPDFApp, ui: &mut egui::Ui, t: &Tokens) {
 }
 
 // Resolve the original document at publication time, never the active tab.
-fn checked_export_listing(
-    prepare: Option<impl FnOnce() -> Result<measure::Listing, String>>,
-) -> Result<measure::Listing, String> {
+fn checked_export_listing(prepare: Option<impl FnOnce() -> Result<measure::Listing, String>>) -> Result<measure::Listing, String> {
     prepare.ok_or_else(|| "no such document".to_string())?()
 }
 
@@ -832,12 +830,15 @@ mod tests {
     }
 
     #[test]
-    fn checked_csv_export_preserves_incomplete_notice() {
+    fn checked_csv_export_refuses_incomplete_listing() {
         let listing = measure::Listing { truncated: true, ..Default::default() };
+        let error = checked_csv_export(listing).expect_err("incomplete listing must not be published");
+        assert!(error.contains("incomplete"));
+        let listing = measure::Listing::default();
         let expected = measure::csv_checked(&listing).expect("valid empty listing");
         let (csv, notice) = checked_csv_export(listing).expect("checked export");
         assert_eq!(csv, expected);
-        assert!(notice.contains("incomplete"));
+        assert!(!notice.contains("incomplete"));
     }
 
     #[test]
