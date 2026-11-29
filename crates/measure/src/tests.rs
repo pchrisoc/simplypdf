@@ -998,3 +998,18 @@ fn spreadsheet_ambiguous_row_ids_are_migrated_before_publication() {
     assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
     assert_eq!(csv_checked(&list(&reopened)).unwrap(), csv_checked(&listing).unwrap());
 }
+
+#[test]
+fn outer_whitespace_row_keys_are_migrated_before_export() {
+    let mut doc = fixture("", "", &[]);
+    for id in [" row", "row ", "row", "internal space"] {
+        add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: id.into() }).unwrap();
+    }
+    assert!(csv_checked(&list(&doc)).is_err());
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 2);
+    assert_eq!(listing.measurements[2].id, "row");
+    assert_eq!(listing.measurements[3].id, "internal space");
+    assert!(csv_checked(&listing).is_ok());
+    assert_eq!(pending_id_repairs(&doc).unwrap(), 0);
+}
