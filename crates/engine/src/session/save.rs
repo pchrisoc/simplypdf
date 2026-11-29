@@ -15,7 +15,9 @@ impl Session {
         let doc = self.get(id).ok_or(EditError::NoDocument)?;
         let Some(editor) = doc.editor.as_ref() else { return Ok(doc.bytes.clone()) };
         let on_saved = Arc::ptr_eq(editor.cos.bytes(), &editor.saved);
-        if !editor.cos.is_modified() && on_saved && (!editor.cos.reconstructed() || doc.is_signed()) {
+        let mut cos = writable(&editor.cos)?;
+        let repaired = normalize_save_ids(doc, &mut cos)?;
+        if repaired == 0 && !editor.cos.is_modified() && on_saved && (!editor.cos.reconstructed() || doc.is_signed()) {
             return Ok(editor.saved.clone());
         }
         // What the user removed again before saving (a cleared redaction mark) stays out of the file.
@@ -24,7 +26,6 @@ impl Session {
         // file so that revision stays in the chain. A full rewrite (redaction, new encryption,
         // a reconstructed file) still writes the current graph on its own.
         let rewrite = editor.cos.full_save_required() || editor.cos.encryption_changed() || editor.cos.revisions().is_empty();
-        let cos = writable(&editor.cos)?;
         guard(|| {
             if on_saved || rewrite {
                 write_incremental(&cos, &opts)
@@ -47,7 +48,8 @@ impl Session {
         }
         let editor = doc.editor.as_ref().ok_or_else(|| EditError::ReadOnly(doc.read_only_reason.clone().unwrap_or_default()))?;
         let opts = SaveOptions { mod_date: self.now().map(simplypdf_cos::pdf_date), ..SaveOptions::default() };
-        let cos = writable(&editor.cos)?;
+        let mut cos = writable(&editor.cos)?;
+        normalize_save_ids(doc, &mut cos)?;
         guard(|| write_full(&cos, &opts)).map_err(EditError::Write)?.map(Arc::new).map_err(|e| EditError::Write(e.to_string()))
     }
 
@@ -335,4 +337,12 @@ impl Session {
         }
         Ok(())
     }
+}
+
+// Repair only on the detached save graph, never on signed or restricted documents.
+fn normalize_save_ids(doc: &crate::Document, cos: &mut simplypdf_cos::Document) -> Result<usize, EditError> {
+    if doc.is_signed() || doc.permissions().is_some_and(|p| !p.owner) {
+        return Ok(0);
+    }
+    simplypdf_measure::normalize_ids(cos).map_err(|e| EditError::Write(e.to_string()))
 }
