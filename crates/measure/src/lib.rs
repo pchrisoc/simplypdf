@@ -236,7 +236,10 @@ impl Scale {
         };
         let (unit, x, _) = format(b"X")?;
         let y = if d.contains(b"Y") {
-            let (_, y, _) = format(b"Y")?;
+            let (y_unit, y, _) = format(b"Y")?;
+            if y_unit != unit {
+                return Err(invalid("different coordinate axis units are not supported yet"));
+            }
             y * d.get(b"CYX").and_then(Object::as_f64).ok_or_else(|| invalid("Y scale requires CYX for lengths and areas"))?
         } else {
             x
