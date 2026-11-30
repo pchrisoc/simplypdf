@@ -1007,6 +1007,10 @@ pub fn csv(measurements: &[Measurement]) -> String {
                         && !matches!(
                             ch,
                             '\u{feff}'
+                                | '\u{00ad}'
+                                | '\u{034f}'
+                                | '\u{061c}'
+                                | '\u{180e}'
                                 | '\u{200b}'
                                 | '\u{200c}'
                                 | '\u{200d}'
