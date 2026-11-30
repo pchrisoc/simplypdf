@@ -368,3 +368,8 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 
 - PR #96 source `98acf9f0eca32047af160e1780bbcefc282ede23` rejects four additional invisible formatting marks; regression `710dde9fec37cf74802dd9170641f19d75de034d` covers migration and PDF reopen.
 - Tests not executed locally. Next resolve exact-head audit failure using CI logs and verified dependency metadata; inspect `crates/automation/src/measure.rs` and `crates/ui-egui/src/tools/measure_ui.rs` for downstream persistence. README remains unchecked.
+
+## 2026-11-29 — Desktop checked workbook publication
+
+- PR #96 source `bb65edafa7369bc137e0b4904bf6cfe50e29f7c8` routes desktop XLSX publication through the same checked listing writer as automation; regression `b750142c2366191680074baaa4598e4f09f82fd0` checks refusal without creating a file.
+- Prior head `7c15f1163f9c6e6690988bf5f85c4b39919106ca`: four workflows passed; Ubuntu CI run 46339405728 job 141587248183 failed at deny on RUSTSEC-2026-0620, requiring curve25519-dalek >=5.1.0. No suppression applied. Next inspect Cargo.lock and crates/sign/Cargo.toml for compatible dependency resolution with verified registry checksum; verify exact-head CI and desktop save/reopen. README remains unchecked.
