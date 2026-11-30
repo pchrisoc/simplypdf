@@ -381,3 +381,9 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 - 2026-11-30: e6633a4b129a38bdc2d5dec92f14548ec31b2f02 validates browser save bytes before delivery and prevents success callbacks when mark_saved fails. CI job 141713068616 identifies RUSTSEC-2026-0620; upgrade curve25519-dalek to >=5.1.0 using verified registry metadata, not an advisory exception. Next: regression coverage for save confirmation in crates/ui-egui and exact-head CI.
 
 - 2026-11-30: security remediation commit `024ec7c2022918c48f39472f17c7927eba824d61` upgrades curve25519-dalek to 5.1.0 using the crates.io-index checksum. Registry comparison confirms identical non-dev dependencies and features; only an upstream dev dependency was added. No advisory suppression. Verify locked resolution, signing regression suite and cargo deny on exact PR head before merge. Next: desktop save confirmation regression in crates/ui-egui and release packaging after security checks pass. ENG-08.01 remains unchecked.
+
+
+### 2026-11-30 — PR #96 merged
+- Exact head `fc38f42fc3979e26cf5c7bae58fc5aaa9bdacb22`: CI, Nix, SonarCloud, FreeBSD and Windows ARM64 all completed successfully. GitHub confirmed merge `0af283dca7042f7b33f9d746c3902c4f5448c656` into main.
+- Security remediation integrated without audit exceptions. ENG-08.01 remains unchecked pending desktop save/reopen and downstream publication acceptance.
+- Next: inspect `crates/engine/src/session/save.rs` and desktop save confirmation integration; prepare release-branch PR after verifying main and release workflow prerequisites. No installer publication claimed.
