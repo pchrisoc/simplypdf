@@ -1031,9 +1031,13 @@ fn additional_invisible_formatting_keys_are_migrated() {
 
 #[test]
 fn imported_mixed_axis_units_are_reported_without_rewriting_identity() {
-    let doc = fixture("", "/Annots [5 0 R]", &[
-        "<< /Type /Annot /Subtype /Line /IT /LineDimension /NM (legacy-axis) /L [0 0 3 4] /Measure << /Subtype /RL /X [<< /U (m) /C 2 >>] /Y [<< /U (ft) /C 3 >>] /CYX 1 /D [<< /U (m) /C 1 >>] /A [<< /U (m2) /C 1 >>] >> >>",
-    ]);
+    let doc = fixture(
+        "",
+        "/Annots [5 0 R]",
+        &[
+            "<< /Type /Annot /Subtype /Line /IT /LineDimension /NM (legacy-axis) /L [0 0 3 4] /Measure << /Subtype /RL /X [<< /U (m) /C 2 >>] /Y [<< /U (ft) /C 3 >>] /CYX 1 /D [<< /U (m) /C 1 >>] /A [<< /U (m2) /C 1 >>] >> >>",
+        ],
+    );
     let listing = list(&doc);
     assert!(listing.measurements.is_empty());
     assert_eq!(listing.unsupported.len(), 1);
