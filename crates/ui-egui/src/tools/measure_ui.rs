@@ -829,6 +829,8 @@ mod tests {
         assert_eq!(changed.err().as_deref(), Some("identity repair required"));
         let current = checked_export_listing(Some(|| Ok(measure::Listing::default())));
         assert!(current.is_ok());
+        let truncated = checked_export_listing(Some(|| Ok(measure::Listing { truncated: true, ..Default::default() })));
+        assert!(truncated.expect_err("truncated snapshot must be rejected").contains("incomplete"));
     }
 
     #[cfg(not(target_arch = "wasm32"))]
