@@ -73,13 +73,14 @@ impl Session {
             let keys = editor.keys.clone();
             // The saved file carries no Password-field values (#3943, #3944); the open document keeps them.
             let typed = simplypdf_forms::password_values(&editor.cos);
-            editor.cos =
+            let mut reopened =
                 simplypdf_cos::Document::open_with_password(bytes.clone(), keys.reopen.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
-            simplypdf_forms::restore_password_values(&mut editor.cos, &typed).map_err(|e| EditError::Reopen(e.to_string()))?;
+            simplypdf_forms::restore_password_values(&mut reopened, &typed).map_err(|e| EditError::Reopen(e.to_string()))?;
             if !typed.is_empty() && doc.info.xfa.is_some() {
                 let mut datasets = None;
-                let _ = xfa_sync_datasets(&mut editor.cos, doc.xfa_template.as_deref(), &mut datasets);
+                let _ = xfa_sync_datasets(&mut reopened, doc.xfa_template.as_deref(), &mut datasets);
             }
+            editor.cos = reopened;
             editor.saved = bytes;
             editor.saved_keys = keys;
             editor.unsaved_file = false;
