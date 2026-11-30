@@ -373,3 +373,5 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 
 - PR #96 source `bb65edafa7369bc137e0b4904bf6cfe50e29f7c8` routes desktop XLSX publication through the same checked listing writer as automation; regression `b750142c2366191680074baaa4598e4f09f82fd0` checks refusal without creating a file.
 - Prior head `7c15f1163f9c6e6690988bf5f85c4b39919106ca`: four workflows passed; Ubuntu CI run 46339405728 job 141587248183 failed at deny on RUSTSEC-2026-0620, requiring curve25519-dalek >=5.1.0. No suppression applied. Next inspect Cargo.lock and crates/sign/Cargo.toml for compatible dependency resolution with verified registry checksum; verify exact-head CI and desktop save/reopen. README remains unchecked.
+
+- 2026-11-29: PR #96 source cde1f88 and regression 8556f90 cover additional invisible CSV formula prefixes. CI not yet verified. Next: resolve audit in Cargo.lock using verified dependency metadata, then desktop save integration; ENG-08.01 remains open.
