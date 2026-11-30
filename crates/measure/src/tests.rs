@@ -1013,3 +1013,18 @@ fn outer_whitespace_row_keys_are_migrated_before_export() {
     assert!(csv_checked(&listing).is_ok());
     assert_eq!(pending_id_repairs(&doc).unwrap(), 0);
 }
+
+#[test]
+fn additional_invisible_formatting_keys_are_migrated() {
+    let mut doc = fixture("", "", &[]);
+    for id in ["row\u{00ad}1", "row\u{034f}2", "row\u{061c}3", "row\u{180e}4", "visible-row"] {
+        add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: id.into() }).unwrap();
+    }
+    assert!(csv_checked(&list(&doc)).is_err());
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 4);
+    assert_eq!(listing.measurements[4].id, "visible-row");
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(csv_checked(&list(&reopened)).unwrap(), csv_checked(&listing).unwrap());
+}
