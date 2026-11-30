@@ -829,6 +829,16 @@ mod tests {
         assert!(current.is_ok());
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn desktop_workbook_rejects_incomplete_listing_before_publication() {
+        let listing = measure::Listing { truncated: true, ..Default::default() };
+        let path = std::env::temp_dir().join(format!("simplypdf-incomplete-{}.xlsx", std::process::id()));
+        assert!(!path.exists());
+        assert!(measure::xlsx::write_new_checked(&path, &listing).is_err());
+        assert!(!path.exists());
+    }
+
     #[test]
     fn checked_csv_export_refuses_incomplete_listing() {
         let listing = measure::Listing { truncated: true, ..Default::default() };
