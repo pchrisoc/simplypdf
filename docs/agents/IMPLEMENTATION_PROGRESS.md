@@ -363,3 +363,8 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 - All five workflows passed on PR #96 head `c3162168bc4aea6aaa92f09f0598e893c7f0f8de`.
 - Source `dea793c0cef3d8ddc4b5b25351b682620f2e2fa0` gates shared engine exports on pending identity repairs, preserving read-only viewing and copying permission checks. Regression `8c9d71f10893dbf456079090d97fe52a2cb141ca` checks refusal before save confirmation and stable CSV after confirmation.
 - Verify exact-head CI; next inspect `crates/automation/src/measure.rs` and `crates/ui-egui/src/tools/measure_ui.rs` for end-to-end CSV/XLSX refusal and retry coverage, including signed and restricted documents. Keep README unchecked until acceptance.
+
+## 2026-11-29 — Additional invisible row keys
+
+- PR #96 source `98acf9f0eca32047af160e1780bbcefc282ede23` rejects four additional invisible formatting marks; regression `710dde9fec37cf74802dd9170641f19d75de034d` covers migration and PDF reopen.
+- Tests not executed locally. Next resolve exact-head audit failure using CI logs and verified dependency metadata; inspect `crates/automation/src/measure.rs` and `crates/ui-egui/src/tools/measure_ui.rs` for downstream persistence. README remains unchecked.
