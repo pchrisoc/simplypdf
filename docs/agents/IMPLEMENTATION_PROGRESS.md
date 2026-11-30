@@ -387,3 +387,8 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 - Exact head `fc38f42fc3979e26cf5c7bae58fc5aaa9bdacb22`: CI, Nix, SonarCloud, FreeBSD and Windows ARM64 all completed successfully. GitHub confirmed merge `0af283dca7042f7b33f9d746c3902c4f5448c656` into main.
 - Security remediation integrated without audit exceptions. ENG-08.01 remains unchecked pending desktop save/reopen and downstream publication acceptance.
 - Next: inspect `crates/engine/src/session/save.rs` and desktop save confirmation integration; prepare release-branch PR after verifying main and release workflow prerequisites. No installer publication claimed.
+
+
+### 2026-11-30 — Save confirmation staging
+- PR #99 source `74b9fe01e6287165643753ac8cb4cfa424796618` stages reopened editor graph and password restoration before replacing live state. Regression coverage and exact-head CI remain outstanding.
+- Next: inspect engine save confirmation tests and desktop save callbacks; prepare release packaging separately. ENG-08.01 remains unchecked.
