@@ -10535,3 +10535,26 @@ fn imported_bookmarks_undo_in_one_step() {
     assert!(err.to_string().contains("no bookmark"), "{err}");
     assert!(s.get(id).unwrap().info.outline.is_empty());
 }
+
+#[test]
+fn failed_save_confirmation_preserves_pending_edits() {
+    let (mut s, id) = session_with(1);
+    s.apply(id, Edit::SetInfo { key: "Title".into(), value: "Pending".into() }).unwrap();
+    let before = s.get(id).unwrap();
+    let generation = before.generation;
+    let bytes = before.bytes.clone();
+    let invalid = Arc::new(b"not a PDF".to_vec());
+    assert!(s.check_save(id, &invalid).is_err());
+    assert!(s.mark_saved(id, invalid, Some("invalid.pdf".into())).is_err());
+    let after = s.get(id).unwrap();
+    assert!(after.dirty);
+    assert_eq!(after.generation, generation);
+    assert_eq!(after.name, "fixture.pdf");
+    assert!(after.path.is_none());
+    assert_eq!(after.bytes, bytes);
+    assert_eq!(after.info_value("Title").as_deref(), Some("Pending"));
+    let saved = s.save_bytes(id).unwrap();
+    s.check_save(id, &saved).unwrap();
+    s.mark_saved(id, saved, None).unwrap();
+    assert!(!s.get(id).unwrap().dirty);
+}
