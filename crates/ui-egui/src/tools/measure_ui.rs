@@ -680,6 +680,13 @@ fn panel_body(app: &mut SimplyPDFApp, ui: &mut egui::Ui, t: &Tokens) {
     }
 }
 
+// Resolve the original document at publication time, never the active tab.
+fn checked_export_listing(prepare: Option<impl FnOnce() -> Result<measure::Listing, String>>) -> Result<measure::Listing, String> {
+    let listing = prepare.ok_or_else(|| "no such document".to_string())?()?;
+    measure::csv_checked(&listing).map_err(|error| error.to_string())?;
+    Ok(listing)
+}
+
 fn export_success_notice(listing: &measure::Listing) -> String {
     if listing.truncated || !listing.unsupported.is_empty() {
         tl!("Saved an incomplete takeoff export. Some measurements were omitted.").to_string()
@@ -692,19 +699,27 @@ fn export_success_notice(listing: &measure::Listing) -> String {
 pub(crate) fn export_workbook(app: &mut SimplyPDFApp) {
     let Some((_, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
-    let listing = match doc.measurements_for_export() {
-        Ok(listing) => listing,
+    match checked_export_listing(Some(|| doc.measurements_for_export())) {
+        Ok(_) => (),
         Err(error) => {
             app.notify(error);
             return;
         }
     };
-    let notice = export_success_notice(&listing);
     let write = move |app: &mut SimplyPDFApp, mut path: std::path::PathBuf| {
+        // The save dialog is asynchronous: recheck the original document before publishing.
+        let listing = match checked_export_listing(app.session.get(id).map(|doc| || doc.measurements_for_export())) {
+            Ok(listing) => listing,
+            Err(error) => {
+                app.notify(error);
+                return;
+            }
+        };
+        let notice = export_success_notice(&listing);
         if !path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx")) {
             path.set_extension("xlsx");
         }
-        match measure::xlsx::write_new(&path, &listing.measurements) {
+        match measure::xlsx::write_new_checked(&path, &listing) {
             Ok(()) => app.notify(notice),
             Err(error) => app.notify(error),
         }
@@ -740,43 +755,50 @@ pub(crate) fn command(app: &mut SimplyPDFApp, id: &str) {
         export_csv(app);
     }
 }
+fn checked_csv_export(listing: measure::Listing) -> Result<(String, String), String> {
+    let csv = measure::csv_checked(&listing).map_err(|error| error.to_string())?;
+    Ok((csv, export_success_notice(&listing)))
+}
+
 pub(crate) fn export_csv(app: &mut SimplyPDFApp) {
     let Some((_, id)) = app.active_ids() else { return };
-    let result = app.session.get(id).ok_or_else(|| "no such document".to_string()).and_then(|d| d.measurements_for_export());
-    match result {
-        Err(e) => app.notify(&e),
-        Ok(listing) => {
-            let csv = match measure::csv_checked(&listing) {
-                Ok(csv) => csv,
-                Err(e) => {
-                    app.notify(e.to_string());
+    let prepare = move |app: &SimplyPDFApp| {
+        checked_export_listing(app.session.get(id).map(|doc| || doc.measurements_for_export())).and_then(checked_csv_export)
+    };
+    let (_csv, _notice) = match prepare(app) {
+        Ok(result) => result,
+        Err(error) => {
+            app.notify(error);
+            return;
+        }
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let write = move |app: &mut SimplyPDFApp, path: std::path::PathBuf| {
+            let (csv, notice) = match prepare(app) {
+                Ok(result) => result,
+                Err(error) => {
+                    app.notify(error);
                     return;
                 }
             };
-            let notice = export_success_notice(&listing);
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let write = move |app: &mut SimplyPDFApp, path: std::path::PathBuf| match simplypdf_platform::staging::write_new_atomically(
-                    &path,
-                    csv.as_bytes(),
-                ) {
-                    Ok(()) => app.notify(notice),
-                    Err(e) => app.notify(e.to_string()),
-                };
-                match app.export_dir_override.as_ref().map(|d| std::path::PathBuf::from(d).join("measurements.csv")) {
-                    Some(path) => write(app, path),
-                    None => {
-                        let dialog = rfd::AsyncFileDialog::new().set_file_name("measurements.csv").add_filter_any_case("CSV", &["csv"]);
-                        app.ask_one(crate::pickers::Ask::Save(dialog), None, write);
-                    }
-                }
-            }
-            #[cfg(target_arch = "wasm32")]
-            match crate::editing::download("measurements.csv", csv.as_bytes()) {
+            match simplypdf_platform::staging::write_new_atomically(&path, csv.as_bytes()) {
                 Ok(()) => app.notify(notice),
-                Err(e) => app.notify(&e),
+                Err(error) => app.notify(error.to_string()),
+            }
+        };
+        match app.export_dir_override.as_ref().map(|d| std::path::PathBuf::from(d).join("measurements.csv")) {
+            Some(path) => write(app, path),
+            None => {
+                let dialog = rfd::AsyncFileDialog::new().set_file_name("measurements.csv").add_filter_any_case("CSV", &["csv"]);
+                app.ask_one(crate::pickers::Ask::Save(dialog), None, write);
             }
         }
+    }
+    #[cfg(target_arch = "wasm32")]
+    match crate::editing::download("measurements.csv", _csv.as_bytes()) {
+        Ok(()) => app.notify(_notice),
+        Err(error) => app.notify(&error),
     }
 }
 
@@ -798,6 +820,40 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn delayed_export_rejects_closed_or_unpublishable_document() {
+        let closed = checked_export_listing(None::<fn() -> Result<measure::Listing, String>>);
+        assert_eq!(closed.err().as_deref(), Some("no such document"));
+        let changed = checked_export_listing(Some(|| Err("identity repair required".to_string())));
+        assert_eq!(changed.err().as_deref(), Some("identity repair required"));
+        let current = checked_export_listing(Some(|| Ok(measure::Listing::default())));
+        assert!(current.is_ok());
+        let truncated = checked_export_listing(Some(|| Ok(measure::Listing { truncated: true, ..Default::default() })));
+        assert!(truncated.expect_err("truncated snapshot must be rejected").contains("incomplete"));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn desktop_workbook_rejects_incomplete_listing_before_publication() {
+        let listing = measure::Listing { truncated: true, ..Default::default() };
+        let path = std::env::temp_dir().join(format!("simplypdf-incomplete-{}.xlsx", std::process::id()));
+        assert!(!path.exists());
+        assert!(measure::xlsx::write_new_checked(&path, &listing).is_err());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn checked_csv_export_refuses_incomplete_listing() {
+        let listing = measure::Listing { truncated: true, ..Default::default() };
+        let error = checked_csv_export(listing).expect_err("incomplete listing must not be published");
+        assert!(error.contains("incomplete"));
+        let listing = measure::Listing::default();
+        let expected = measure::csv_checked(&listing).expect("valid empty listing");
+        let (csv, notice) = checked_csv_export(listing).expect("checked export");
+        assert_eq!(csv, expected);
+        assert!(!notice.contains("incomplete"));
+    }
 
     #[test]
     fn takeoff_export_success_notice_reports_incomplete_scans() {

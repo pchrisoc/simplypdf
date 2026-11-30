@@ -337,3 +337,47 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 - PR #89 commit `c8471121dc6a229c52ab721d0299f477469e8871` adds `count_filtered`, an allocation-free matching-record count that uses the same filter predicate as paginated register results; `filtered_count_matches_pages_and_respects_empty_query` covers filtered, paginated and unfiltered counts.
 - The same commit applies the two precise `cargo fmt --check` changes reported by failed Ubuntu CI run 44898022052. SonarCloud passed on the preceding head; new-head CI remains unverified.
 - ENG-09.06 is not complete: persist metadata with PDF annotations, wire the desktop register, and verify save/reopen and end-to-end acceptance before checking README.
+
+## 2026-11-27 — ENG-08.01 malformed row IDs
+
+- PR #96: source commit `9a3757124f898f725a407d4b22b559b9cb652bd7` shares control-character validation between normalization and checked CSV export; test commit `59d0eeb4bc5b1c3763db52da687bc6d4f53aaeb8` covers migration and PDF reopen.
+- Tests not executed locally; verify PR-head CI before merging. Next inspect desktop save path and callers of `prepare_export_with_changes` for persistence and undo/redo integration; verify XLSX and automation behavior. ENG-08.01 remains unchecked.
+
+
+- ENG-08.01 follow-up (PR #96): reject invisible formatting marks in row IDs (7e0d6fe8), with migration/idempotence and visible Unicode regression coverage (353a5fb0). CI not yet verified. Next: desktop save integration and downstream XLSX/automation identity checks; resolve URL dependency audit without suppressing advisories. Keep README unchecked.
+
+## 2026-11-28 — ENG-08.01 save CI repair
+
+- PR #96: head `138c62037321dd6995be9bdaf23416f6f5bff329` failed Ubuntu CI run [46223314163](https://github.com/pchrisoc/simplypdf/actions/runs/46223314163) at Clippy with E0596: `writable` returns a copy-on-write document, not a mutable document. Windows ARM64 and FreeBSD also failed; Nix and SonarCloud passed.
+- Source commit `3a3990b69c6fb0beca0cb7104148c4fe542ed613` checks pending repairs before cloning and uses `Cow::to_mut` only when migration is required. Test commit `81b44c8a29011e2692bf00ec78df7d7b29939382` extends the save regression to full saves and checks that the live graph remains unchanged.
+- Tests not executed locally; verify exact-head CI. Next inspect `crates/measure/src/lib.rs` (`prepare_export_with_changes`) and its desktop and automation callers for stable downstream CSV/XLSX identity. Keep ENG-08.01 unchecked until acceptance.
+
+## 2026-11-29 — ENG-08.01 spreadsheet row keys
+
+- All five PR #96 workflows passed on `c5bb057d30256953e4a19004e2a97f7f924ee1cb`.
+- Source `1e22c43158fe609533a21efcc6d2205f254b7004` rejects formula-like and apostrophe-prefixed IDs whose spreadsheet representation can be ambiguous. Regression `1cd7c6733dd60bd8d4156afee4ebe996e4504820` covers migration and stable CSV after PDF reopen.
+- Verify new-head CI; next inspect export callers of `prepare_export_with_changes` and `crates/engine/src/session/save.rs` for publication persistence. Keep README unchecked until end-to-end acceptance.
+
+## 2026-11-29 — ENG-08.01 downstream export gate
+
+- All five workflows passed on PR #96 head `c3162168bc4aea6aaa92f09f0598e893c7f0f8de`.
+- Source `dea793c0cef3d8ddc4b5b25351b682620f2e2fa0` gates shared engine exports on pending identity repairs, preserving read-only viewing and copying permission checks. Regression `8c9d71f10893dbf456079090d97fe52a2cb141ca` checks refusal before save confirmation and stable CSV after confirmation.
+- Verify exact-head CI; next inspect `crates/automation/src/measure.rs` and `crates/ui-egui/src/tools/measure_ui.rs` for end-to-end CSV/XLSX refusal and retry coverage, including signed and restricted documents. Keep README unchecked until acceptance.
+
+## 2026-11-29 — Additional invisible row keys
+
+- PR #96 source `98acf9f0eca32047af160e1780bbcefc282ede23` rejects four additional invisible formatting marks; regression `710dde9fec37cf74802dd9170641f19d75de034d` covers migration and PDF reopen.
+- Tests not executed locally. Next resolve exact-head audit failure using CI logs and verified dependency metadata; inspect `crates/automation/src/measure.rs` and `crates/ui-egui/src/tools/measure_ui.rs` for downstream persistence. README remains unchecked.
+
+## 2026-11-29 — Desktop checked workbook publication
+
+- PR #96 source `bb65edafa7369bc137e0b4904bf6cfe50e29f7c8` routes desktop XLSX publication through the same checked listing writer as automation; regression `b750142c2366191680074baaa4598e4f09f82fd0` checks refusal without creating a file.
+- Prior head `7c15f1163f9c6e6690988bf5f85c4b39919106ca`: four workflows passed; Ubuntu CI run 46339405728 job 141587248183 failed at deny on RUSTSEC-2026-0620, requiring curve25519-dalek >=5.1.0. No suppression applied. Next inspect Cargo.lock and crates/sign/Cargo.toml for compatible dependency resolution with verified registry checksum; verify exact-head CI and desktop save/reopen. README remains unchecked.
+
+- 2026-11-29: PR #96 source cde1f88 and regression 8556f90 cover additional invisible CSV formula prefixes. CI not yet verified. Next: resolve audit in Cargo.lock using verified dependency metadata, then desktop save integration; ENG-08.01 remains open.
+
+- 2026-11-30: PR #96 desktop export preflight validates snapshots before opening the workbook dialog and at delayed publication (cf9a7f4701674d08d2df2fafbb237847b1bde9ff); truncated snapshot regression (22a801db893d8bef3a45051f02784cf4dc64a657). Tests not yet verified. Cargo.lock still resolves curve25519-dalek 5.0.0; verified patched registry metadata is needed before lockfile changes. Next inspect crates/engine/src/session/save.rs for save confirmation integration. ENG-08.01 remains unchecked.
+
+- 2026-11-30: e6633a4b129a38bdc2d5dec92f14548ec31b2f02 validates browser save bytes before delivery and prevents success callbacks when mark_saved fails. CI job 141713068616 identifies RUSTSEC-2026-0620; upgrade curve25519-dalek to >=5.1.0 using verified registry metadata, not an advisory exception. Next: regression coverage for save confirmation in crates/ui-egui and exact-head CI.
+
+- 2026-11-30: security remediation commit `024ec7c2022918c48f39472f17c7927eba824d61` upgrades curve25519-dalek to 5.1.0 using the crates.io-index checksum. Registry comparison confirms identical non-dev dependencies and features; only an upstream dev dependency was added. No advisory suppression. Verify locked resolution, signing regression suite and cargo deny on exact PR head before merge. Next: desktop save confirmation regression in crates/ui-egui and release packaging after security checks pass. ENG-08.01 remains unchecked.

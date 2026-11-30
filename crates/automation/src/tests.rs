@@ -627,3 +627,17 @@ fn measurement_list_does_not_require_export_ready_identifiers() {
     assert_eq!(result["truncated"], false);
     assert!(result.get("fingerprint").is_none());
 }
+
+#[test]
+fn measurement_exports_reject_non_string_publication_fingerprints() {
+    let mut a = Automation::new();
+    let id = search_document(&mut a, 1);
+    for (tool, out) in [("measure_export", "takeoff.csv"), ("takeoff_export_xlsx", "takeoff.xlsx")] {
+        for fingerprint in [json!(42), json!(true), json!([]), json!({})] {
+            let args = json!({"doc": id.0, "out": out, "published_fingerprint": fingerprint});
+            let error = a.call(tool, &args).unwrap_err();
+            assert!(matches!(error, ToolError::InvalidArgs(_)), "{tool}: {error:?}");
+            assert!(format!("{error:?}").contains("published_fingerprint"), "{tool}: {error:?}");
+        }
+    }
+}

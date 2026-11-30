@@ -270,6 +270,11 @@ impl Document {
     /// but extracting their contents honors the PDF's copying permission.
     pub fn measurements_for_export(&self) -> Result<measure::Listing, String> {
         self.check_copying().map_err(|e| e.to_string())?;
+        let editor = self.editor.as_ref().ok_or("the document can't be read")?;
+        let pending = measure::pending_id_repairs(&editor.cos).map_err(|e| e.to_string())?;
+        if pending != 0 {
+            return Err("Save the PDF before exporting to persist repaired measurement identities".to_string());
+        }
         self.measurements()
     }
 

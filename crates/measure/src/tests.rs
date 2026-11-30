@@ -656,7 +656,7 @@ fn csv_escapes_formulas_after_invisible_unicode_prefixes() {
     let mut d = fixture("", "", &[]);
     let m = new(Kind::Distance, vec![[0.0, 0.0], [72.0, 0.0]]);
     add(&mut d, &m, &Meta { date: None, id: "csv-invisible".into() }).unwrap();
-    for prefix in ["\u{200b}", "\u{200c}", "\u{200d}", "\u{2060}", "\u{feff}"] {
+    for prefix in ["\u{200b}", "\u{200c}", "\u{200d}", "\u{2060}", "\u{feff}", "\u{00ad}", "\u{034f}", "\u{061c}", "\u{180e}"] {
         let mut measurements = list(&d).measurements;
         measurements[0].label = format!("{prefix}=HYPERLINK(\"https://example.test\")");
         let output = csv(&measurements);
@@ -916,4 +916,115 @@ fn publication_state_rejects_malformed_same_version_tokens() {
     }
     let stale = format!("{prefix}0000000000000000");
     assert_eq!(snapshot_status(&listing, Some(&stale)).unwrap().publication_state, PublicationState::Stale);
+}
+
+#[test]
+fn malformed_row_ids_are_repaired_before_export_and_persist() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "bad\nkey".into() }).unwrap();
+    let original = list(&doc);
+    assert_eq!(original.measurements[0].id, "bad\nkey");
+    assert!(csv_checked(&original).is_err());
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 1);
+    assert!(valid_row_id(&listing.measurements[0].id));
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(list(&reopened).measurements[0].id, listing.measurements[0].id);
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert!(csv_checked(&list(&reopened)).is_ok());
+}
+
+#[test]
+fn invisible_row_ids_are_repaired_without_changing_visible_unicode_ids() {
+    let mut doc = fixture("", "", &[]);
+    for id in ["row\u{200b}1", "\u{feff}", "row\u{202e}2", "測量-1"] {
+        add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: id.into() }).unwrap();
+    }
+    assert!(csv_checked(&list(&doc)).is_err());
+    assert_eq!(normalize_ids(&mut doc).unwrap(), 3);
+    let listing = list(&doc);
+    assert_eq!(listing.measurements[3].id, "測量-1");
+    assert!(csv_checked(&listing).is_ok());
+    assert_eq!(normalize_ids(&mut doc).unwrap(), 0);
+}
+
+#[test]
+fn shared_measurement_reference_keeps_persistent_identity() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "shared-row".into() }).unwrap();
+    let page = simplypdf_model::pages(&doc)[0].obj;
+    let p = simplypdf_model::pages(&doc);
+    let mut entries = doc.resolve(p[0].dict.get(b"Annots").unwrap()).as_array().unwrap().clone();
+    entries.push(entries[0].clone());
+    doc.update_dict(page, |p| p.set(b"Annots".to_vec(), Object::Array(entries))).unwrap();
+    assert_eq!(list(&doc).measurements.len(), 1);
+    assert_eq!(normalize_ids(&mut doc).unwrap(), 0);
+    assert_eq!(list(&doc).measurements[0].id, "shared-row");
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(list(&reopened).measurements[0].id, "shared-row");
+}
+
+#[test]
+fn shared_legacy_measurement_is_repaired_once_before_export() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "".into() }).unwrap();
+    let page = simplypdf_model::pages(&doc)[0].obj;
+    let pages = simplypdf_model::pages(&doc);
+    let mut entries = doc.resolve(pages[0].dict.get(b"Annots").unwrap()).as_array().unwrap().clone();
+    entries.push(entries[0].clone());
+    doc.update_dict(page, |p| p.set(b"Annots".to_vec(), Object::Array(entries))).unwrap();
+    let (listing, changes) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changes, 1);
+    assert_eq!(listing.measurements.len(), 1);
+    let id = listing.measurements[0].id.clone();
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(list(&reopened).measurements[0].id, id);
+}
+
+#[test]
+fn spreadsheet_ambiguous_row_ids_are_migrated_before_publication() {
+    let mut doc = fixture("", "", &[]);
+    for id in ["=row", "'=row", " +row", "-row", "@row", "safe-row"] {
+        add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: id.into() }).unwrap();
+    }
+    assert!(csv_checked(&list(&doc)).is_err());
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 5);
+    assert_eq!(listing.measurements[5].id, "safe-row");
+    assert!(csv_checked(&listing).is_ok());
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(csv_checked(&list(&reopened)).unwrap(), csv_checked(&listing).unwrap());
+}
+
+#[test]
+fn outer_whitespace_row_keys_are_migrated_before_export() {
+    let mut doc = fixture("", "", &[]);
+    for id in [" row", "row ", "row", "internal space"] {
+        add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: id.into() }).unwrap();
+    }
+    assert!(csv_checked(&list(&doc)).is_err());
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 2);
+    assert_eq!(listing.measurements[2].id, "row");
+    assert_eq!(listing.measurements[3].id, "internal space");
+    assert!(csv_checked(&listing).is_ok());
+    assert_eq!(pending_id_repairs(&doc).unwrap(), 0);
+}
+
+#[test]
+fn additional_invisible_formatting_keys_are_migrated() {
+    let mut doc = fixture("", "", &[]);
+    for id in ["row\u{00ad}1", "row\u{034f}2", "row\u{061c}3", "row\u{180e}4", "visible-row"] {
+        add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: id.into() }).unwrap();
+    }
+    assert!(csv_checked(&list(&doc)).is_err());
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 4);
+    assert_eq!(listing.measurements[4].id, "visible-row");
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(pending_id_repairs(&reopened).unwrap(), 0);
+    assert_eq!(csv_checked(&list(&reopened)).unwrap(), csv_checked(&listing).unwrap());
 }

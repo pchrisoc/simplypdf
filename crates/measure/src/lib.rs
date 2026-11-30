@@ -684,6 +684,17 @@ pub fn list(doc: &Document) -> Listing {
     }
     out
 }
+// Control characters cannot safely serve as durable spreadsheet row keys.
+fn valid_row_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.trim() == id
+        // CSV formula escaping must not change the persistent row key.
+        && !id.trim_start().starts_with(['=', '+', '-', '@', '\''])
+        && !id
+            .chars()
+            .any(|ch| ch.is_control() || matches!(ch, '\u{00ad}' | '\u{034f}' | '\u{061c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}'))
+}
+
 /// Assign persistent, unique PDF /NM names to measurements imported without them or
 /// with duplicate names. Preserve the first occurrence of an existing name.
 /// Never rewrite unrelated annotations; unsupported measurements remain untouched.
@@ -696,6 +707,8 @@ pub fn normalize_ids(doc: &mut Document) -> Result<usize> {
     let mut reserved: std::collections::HashSet<String> =
         listing.measurements.iter().map(|m| m.id.clone()).filter(|id| !id.trim().is_empty()).collect();
     let measurement_positions: std::collections::HashSet<(usize, usize)> = listing.measurements.iter().map(|m| (m.page, m.index)).collect();
+    let measurement_refs: std::collections::HashSet<_> =
+        listing.measurements.iter().filter_map(|m| annot(doc, m.page, m.index).ok().map(|(reference, _)| reference)).collect();
     let mut other_ids = std::collections::HashSet::new();
     for (page_index, page) in simplypdf_model::pages(doc).into_iter().enumerate() {
         let Some(annots) = page.dict.get(b"Annots") else { continue };
@@ -707,17 +720,27 @@ pub fn normalize_ids(doc: &mut Document) -> Result<usize> {
             let id = text(dict, b"NM");
             if !id.trim().is_empty() {
                 reserved.insert(id.clone());
-                if !measurement_positions.contains(&(page_index, annot_index)) {
+                if !measurement_positions.contains(&(page_index, annot_index))
+                    && !annot.as_ref().is_some_and(|reference| measurement_refs.contains(&reference))
+                {
                     other_ids.insert(id);
                 }
             }
+        }
+    }
+    // Count supported row references before choosing which IDs to preserve.
+    // Even a single repair would mutate both rows if they share an annotation.
+    let mut row_refs = std::collections::HashMap::new();
+    for m in &listing.measurements {
+        if let Ok((reference, _)) = annot(doc, m.page, m.index) {
+            *row_refs.entry(reference).or_insert(0usize) += 1;
         }
     }
     let mut seen = std::collections::HashSet::new();
     let mut next = 1usize;
     let mut changes = Vec::new();
     for m in listing.measurements {
-        if !m.id.trim().is_empty() && !other_ids.contains(&m.id) && seen.insert(m.id.clone()) {
+        if valid_row_id(&m.id) && !other_ids.contains(&m.id) && seen.insert(m.id.clone()) {
             continue;
         }
         let id = loop {
@@ -731,6 +754,13 @@ pub fn normalize_ids(doc: &mut Document) -> Result<usize> {
         // do not cause a partially normalized document.
         let (reference, _) = annot(doc, m.page, m.index)?;
         changes.push((reference, id));
+    }
+    // A shared annotation reference cannot represent two independent row identities.
+    let mut targets = std::collections::HashSet::new();
+    for (reference, _) in &changes {
+        if row_refs.get(reference).copied().unwrap_or(0) > 1 || !targets.insert(*reference) {
+            return Err(invalid("measurement annotation is referenced more than once"));
+        }
     }
     let count = changes.len();
     for (reference, id) in changes {
@@ -875,8 +905,8 @@ pub fn csv_checked(listing: &Listing) -> Result<String> {
         if !measurement.reading.value.is_finite() || measurement.reading.value < 0.0 {
             return Err(invalid("measurement values must be finite and nonnegative before export"));
         }
-        if measurement.id.trim().is_empty() || !ids.insert(measurement.id.as_str()) {
-            return Err(invalid("measurement IDs must be nonempty and unique before export"));
+        if !valid_row_id(&measurement.id) || !ids.insert(measurement.id.as_str()) {
+            return Err(invalid("measurement IDs must be nonempty, control-free and unique before export"));
         }
     }
     Ok(csv(&listing.measurements))
@@ -977,6 +1007,10 @@ pub fn csv(measurements: &[Measurement]) -> String {
                         && !matches!(
                             ch,
                             '\u{feff}'
+                                | '\u{00ad}'
+                                | '\u{034f}'
+                                | '\u{061c}'
+                                | '\u{180e}'
                                 | '\u{200b}'
                                 | '\u{200c}'
                                 | '\u{200d}'
