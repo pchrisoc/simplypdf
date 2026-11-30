@@ -59,7 +59,10 @@ impl Session {
     pub fn check_save(&self, id: DocId, bytes: &Arc<Vec<u8>>) -> Result<(), EditError> {
         let doc = self.get(id).ok_or(EditError::NoDocument)?;
         let Some(editor) = doc.editor.as_ref() else { return Ok(()) };
-        simplypdf_cos::Document::open_with_password(bytes.clone(), editor.keys.reopen.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
+        let mut reopened = simplypdf_cos::Document::open_with_password(bytes.clone(), editor.keys.reopen.as_deref())
+            .map_err(|e| EditError::Reopen(e.to_string()))?;
+        let typed = simplypdf_forms::password_values(&editor.cos);
+        simplypdf_forms::restore_password_values(&mut reopened, &typed).map_err(|e| EditError::Reopen(e.to_string()))?;
         simplypdf_render::check_pages(bytes.clone(), doc.password.as_deref(), doc.info.pages.len()).map_err(|e| EditError::Reopen(e.to_string()))
     }
 
