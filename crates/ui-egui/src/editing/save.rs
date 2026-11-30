@@ -77,7 +77,7 @@ impl SimplyPDFApp {
             if !self.flatten_fill_sign_for_save(id) {
                 return false;
             }
-            let bytes = match self.session.save_bytes(id) {
+            let bytes = match self.session.save_bytes(id).and_then(|b| self.session.check_save(id, &b).map(|()| b)) {
                 Ok(b) => b,
                 Err(e) => {
                     self.notify_fmt("Couldn't save {name}: {e}", &[("name", &name), ("e", &e.to_string())]);
@@ -93,7 +93,10 @@ impl SimplyPDFApp {
             };
             match delivered {
                 Ok(()) => {
-                    let _ = self.session.mark_saved(id, bytes, None);
+                    if let Err(e) = self.session.mark_saved(id, bytes, None) {
+                        self.notify_fmt("Saved, but reopening failed: {e}", &[("e", &e.to_string())]);
+                        return false;
+                    }
                     if let Some(doc) = self.session.get(id)
                         && let Some(view) = self.views.get_mut(index)
                     {
