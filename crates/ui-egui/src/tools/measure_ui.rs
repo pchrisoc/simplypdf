@@ -717,7 +717,7 @@ pub(crate) fn export_workbook(app: &mut SimplyPDFApp) {
         if !path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx")) {
             path.set_extension("xlsx");
         }
-        match measure::xlsx::write_new(&path, &listing.measurements) {
+        match measure::xlsx::write_new_checked(&path, &listing) {
             Ok(()) => app.notify(notice),
             Err(error) => app.notify(error),
         }
