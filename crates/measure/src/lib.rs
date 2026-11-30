@@ -692,7 +692,7 @@ fn valid_row_id(id: &str) -> bool {
         && !id.trim_start().starts_with(['=', '+', '-', '@', '\''])
         && !id
             .chars()
-            .any(|ch| ch.is_control() || matches!(ch, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}'))
+            .any(|ch| ch.is_control() || matches!(ch, '\u{00ad}' | '\u{034f}' | '\u{061c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}'))
 }
 
 /// Assign persistent, unique PDF /NM names to measurements imported without them or
