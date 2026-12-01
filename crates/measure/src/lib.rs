@@ -933,6 +933,21 @@ pub fn snapshot_fingerprint(listing: &Listing) -> Result<String> {
     // Visibility is not a CSV column, but affects downstream takeoff selection.
     for measurement in &listing.measurements {
         feed(&[u8::from(measurement.visible)]);
+        // CSV formula escaping is not injective: a literal apostrophe can
+        // produce the same cell as an escaped formula. Hash raw text as well.
+        for value in [&measurement.reading.unit, &measurement.label, &measurement.author, &measurement.scale.ratio] {
+            feed(&(value.len() as u64).to_le_bytes());
+            feed(value.as_bytes());
+        }
+        if let Some(hvac) = &measurement.hvac {
+            feed(&[1]);
+            for value in [&hvac.profile, &hvac.material, &hvac.size, &hvac.service] {
+                feed(&(value.len() as u64).to_le_bytes());
+                feed(value.as_bytes());
+            }
+        } else {
+            feed(&[0]);
+        }
     }
     feed(&(listing.unsupported.len() as u64).to_le_bytes());
     for skipped in &listing.unsupported {
