@@ -207,16 +207,23 @@ impl Session {
             if d.dirty && d.generation != d.snapshot_generation {
                 // The working bytes hold typed Password-field values (#3926, #3944): a recovery file
                 // is written from a copy without them, and none is written if that copy fails.
-                let bytes =
-                    match d.editor.as_ref().filter(|e| simplypdf_forms::has_password_values(&e.cos) || simplypdf_xfa::has_password_values(&e.cos)) {
-                        Some(e) => match writable(&e.cos)
-                            .and_then(|c| write_incremental(&c, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string())))
-                        {
-                            Ok(b) => Arc::new(b),
+                let bytes = match d.editor.as_ref() {
+                    Some(e) => {
+                        let snapshot = writable(&e.cos).and_then(|mut cos| {
+                            normalize_save_ids(d, &mut cos)?;
+                            // Only reuse working bytes if neither password stripping nor identity repair changed the graph.
+                            if matches!(&cos, std::borrow::Cow::Borrowed(_)) {
+                                return Ok(d.bytes.clone());
+                            }
+                            write_incremental(&cos, &SaveOptions::default()).map(Arc::new).map_err(|e| EditError::Write(e.to_string()))
+                        });
+                        match snapshot {
+                            Ok(bytes) => bytes,
                             Err(_) => continue,
-                        },
-                        None => d.bytes.clone(),
-                    };
+                        }
+                    }
+                    None => d.bytes.clone(),
+                };
                 d.snapshot_generation = d.generation;
                 out.push(RecoverySnapshot {
                     doc: d.id,
