@@ -392,3 +392,9 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 ### 2026-11-30 — Save confirmation staging
 - PR #99 source `74b9fe01e6287165643753ac8cb4cfa424796618` stages reopened editor graph and password restoration before replacing live state. Regression coverage and exact-head CI remain outstanding.
 - Next: inspect engine save confirmation tests and desktop save callbacks; prepare release packaging separately. ENG-08.01 remains unchecked.
+
+## 2026-12-01 — Raw takeoff text fingerprint
+
+- PR #96 merged at `0af283dca7042f7b33f9d746c3902c4f5448c656`; PR #105 merged at `b9d0b49a482c0110b5f8fa89b8e499dc16d3ff63`.
+- PR #106 source `5de3f18a87c2ab66a3f4bdf954725d7b7af13d35` hashes raw text alongside escaped CSV; regression `c30bdb37870387da42c395e19bd51c65ef2df1fb` covers a formula-escaped label collision. CI pending; no local test claim.
+- Next inspect `crates/engine/src/document.rs` (`measurements_for_export`) and `crates/ui-egui/src/tools/measure_ui.rs` (`export_csv`, `export_workbook`) for durable save and downstream identity acceptance. ENG-08.01 remains unchecked.
