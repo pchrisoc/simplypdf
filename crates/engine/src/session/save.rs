@@ -209,10 +209,10 @@ impl Session {
                 // is written from a copy without them, and none is written if that copy fails.
                 let bytes = match d.editor.as_ref() {
                     Some(e) => {
-                        let has_passwords = simplypdf_forms::has_password_values(&e.cos) || simplypdf_xfa::has_password_values(&e.cos);
                         let snapshot = writable(&e.cos).and_then(|mut cos| {
-                            let repaired = normalize_save_ids(d, &mut cos)?;
-                            if repaired == 0 && !has_passwords {
+                            normalize_save_ids(d, &mut cos)?;
+                            // Only reuse working bytes if neither password stripping nor identity repair changed the graph.
+                            if matches!(&cos, std::borrow::Cow::Borrowed(_)) {
                                 return Ok(d.bytes.clone());
                             }
                             write_incremental(&cos, &SaveOptions::default()).map(Arc::new).map_err(|e| EditError::Write(e.to_string()))
