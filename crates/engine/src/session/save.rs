@@ -289,7 +289,8 @@ impl Session {
             opts.date = self.signing_date();
         }
         // A typed Password-field value is not signed into the file (#3926), as it isn't saved.
-        let cos = writable(&editor.cos)?;
+        let mut cos = writable(&editor.cos)?;
+        normalize_save_ids(d, &mut cos)?;
         Ok(Arc::new(simplypdf_sign::sign(&cos, id, &opts)?))
     }
 
@@ -307,7 +308,8 @@ impl Session {
         if opts.date.is_empty() {
             opts.date = self.signing_date();
         }
-        let cos = writable(&editor.cos)?;
+        let mut cos = writable(&editor.cos)?;
+        normalize_save_ids(d, &mut cos)?;
         let signed = Arc::new(simplypdf_sign::sign_with_timestamp(&cos, id, &opts, tsa)?);
         // Checked like a save before anyone writes it (#2166).
         self.check_save(doc, &signed)?;
@@ -320,7 +322,8 @@ impl Session {
         let d = self.get(doc).ok_or(EditError::NoDocument)?;
         let editor = d.editor.as_ref().ok_or_else(|| EditError::ReadOnly(d.read_only_reason.clone().unwrap_or_default()))?;
         let date = if date.is_empty() { self.signing_date() } else { date };
-        let cos = writable(&editor.cos)?;
+        let mut cos = writable(&editor.cos)?;
+        normalize_save_ids(d, &mut cos)?;
         let stamped = Arc::new(simplypdf_sign::timestamp_document(&cos, tsa, &date)?);
         self.check_save(doc, &stamped)?;
         Ok(stamped)
