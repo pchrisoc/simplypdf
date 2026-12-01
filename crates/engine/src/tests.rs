@@ -6059,14 +6059,17 @@ fn save_persists_imported_measurement_identity_without_mutating_live_graph() {
     let reference = annots.as_array().unwrap()[0].as_ref().unwrap();
     cos.update_dict(reference, |d| d.set(b"NM".to_vec(), simplypdf_cos::PdfString::text(""))).unwrap();
     let imported = Arc::new(simplypdf_cos::write_full(&cos, &simplypdf_cos::SaveOptions::default()).unwrap());
-    let id = session.open("imported.pdf", None, imported, None).unwrap();
+    let id = session.open("imported.pdf", None, imported.clone(), None).unwrap();
+    assert!(session.check_save(id, &imported).is_err());
     assert_eq!(session.get(id).unwrap().measurements().unwrap().measurements.len(), 1);
     assert!(session.get(id).unwrap().measurements_for_export().unwrap_err().contains("Save the PDF"));
     let full = session.save_full_bytes(id).unwrap();
+    session.check_save(id, &full).unwrap();
     let full_reopened = simplypdf_cos::Document::open(full).unwrap();
     assert_eq!(measure::pending_id_repairs(&full_reopened).unwrap(), 0);
     assert_eq!(measure::pending_id_repairs(&session.get(id).unwrap().editor.as_ref().unwrap().cos).unwrap(), 1);
     let saved = session.save_bytes(id).unwrap();
+    session.check_save(id, &saved).unwrap();
     let reopened = simplypdf_cos::Document::open(saved.clone()).unwrap();
     assert_eq!(measure::pending_id_repairs(&reopened).unwrap(), 0);
     assert_eq!(measure::pending_id_repairs(&session.get(id).unwrap().editor.as_ref().unwrap().cos).unwrap(), 1);
