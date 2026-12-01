@@ -2665,6 +2665,9 @@ fn password_field_values_are_kept_in_memory_but_written_to_no_file() {
     let snaps = s.autosave_snapshots();
     assert_eq!(snaps.len(), 1);
     assert!(!appears_in_pdf(&snaps[0].bytes, "hunter2"), "the recovery snapshot");
+    assert!(!appears_in_pdf(&snaps[0].bytes, "*******"), "recovery omits the typed length");
+    assert_eq!(s.get(id).unwrap().form.iter().find(|f| f.name == "name").unwrap().value, ["hunter2"], "recovery leaves the live value intact");
+    assert!(s.autosave_snapshots().is_empty(), "successful recovery consumes the pending snapshot");
     // New files built from its pages too (#3943 review): Extract copies the fields of the pages it
     // takes, and Split writes each part the same way.
     let extracted = s.extract(id, &[0]).unwrap();
