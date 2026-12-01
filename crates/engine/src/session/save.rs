@@ -61,6 +61,13 @@ impl Session {
         let Some(editor) = doc.editor.as_ref() else { return Ok(()) };
         let mut reopened = simplypdf_cos::Document::open_with_password(bytes.clone(), editor.keys.reopen.as_deref())
             .map_err(|e| EditError::Reopen(e.to_string()))?;
+        // Editable unsigned saves must persist repaired measurement identities before disk replacement.
+        if !doc.is_signed() && !doc.permissions().is_some_and(|p| !p.owner) && !reopened.is_modified() {
+            let pending = simplypdf_measure::pending_id_repairs(&reopened).map_err(|e| EditError::Reopen(e.to_string()))?;
+            if pending != 0 {
+                return Err(EditError::Reopen("saved measurement identities require repair".into()));
+            }
+        }
         let typed = simplypdf_forms::password_values(&editor.cos);
         simplypdf_forms::restore_password_values(&mut reopened, &typed).map_err(|e| EditError::Reopen(e.to_string()))?;
         simplypdf_render::check_pages(bytes.clone(), doc.password.as_deref(), doc.info.pages.len()).map_err(|e| EditError::Reopen(e.to_string()))
