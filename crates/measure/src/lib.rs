@@ -930,6 +930,10 @@ pub fn snapshot_fingerprint(listing: &Listing) -> Result<String> {
     };
     feed(&(csv.len() as u64).to_le_bytes());
     feed(csv.as_bytes());
+    // Visibility is not a CSV column, but affects downstream takeoff selection.
+    for measurement in &listing.measurements {
+        feed(&[u8::from(measurement.visible)]);
+    }
     feed(&(listing.unsupported.len() as u64).to_le_bytes());
     for skipped in &listing.unsupported {
         feed(&(skipped.page as u64).to_le_bytes());
