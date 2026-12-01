@@ -6061,6 +6061,16 @@ fn save_persists_imported_measurement_identity_without_mutating_live_graph() {
     let imported = Arc::new(simplypdf_cos::write_full(&cos, &simplypdf_cos::SaveOptions::default()).unwrap());
     let id = session.open("imported.pdf", None, imported.clone(), None).unwrap();
     assert!(session.check_save(id, &imported).is_err());
+    session.mark_recovered(id, None);
+    // A new edit generation must produce a repaired recovery file without changing the live graph.
+    session.doc_mut(id).unwrap().generation += 1;
+    let snapshots = session.autosave_snapshots();
+    let snapshot = snapshots.iter().find(|s| s.doc == id).unwrap();
+    let recovered = simplypdf_cos::Document::open(snapshot.bytes.clone()).unwrap();
+    assert_eq!(measure::pending_id_repairs(&recovered).unwrap(), 0);
+    assert_eq!(measure::pending_id_repairs(&session.get(id).unwrap().editor.as_ref().unwrap().cos).unwrap(), 1);
+    assert!(session.autosave_snapshots().is_empty());
+
     let p12 = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap();
     let digital_id = sign::pkcs12::open(&p12, "test").unwrap();
     let signed = session.sign(id, &digital_id, SignOptions { rect: None, ..SignOptions::default() }).unwrap();
