@@ -1059,3 +1059,17 @@ fn snapshot_refresh_detects_visibility_changes_without_changing_row_identity() {
     assert!(snapshot_needs_refresh(&hidden, Some(&token)).unwrap());
     assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
 }
+
+#[test]
+fn snapshot_refresh_distinguishes_csv_escaped_text_collisions() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "text-row".into() }).unwrap();
+    let mut original = list(&doc);
+    original.measurements[0].label = "=SUM(A1)".into();
+    let mut changed = original.clone();
+    changed.measurements[0].label = "'=SUM(A1)".into();
+    assert_eq!(csv_checked(&original).unwrap(), csv_checked(&changed).unwrap());
+    let token = snapshot_fingerprint(&original).unwrap();
+    assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
+    assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
+}
