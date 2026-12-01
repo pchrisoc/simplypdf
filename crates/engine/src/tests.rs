@@ -6061,6 +6061,13 @@ fn save_persists_imported_measurement_identity_without_mutating_live_graph() {
     let imported = Arc::new(simplypdf_cos::write_full(&cos, &simplypdf_cos::SaveOptions::default()).unwrap());
     let id = session.open("imported.pdf", None, imported.clone(), None).unwrap();
     assert!(session.check_save(id, &imported).is_err());
+    let p12 = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap();
+    let digital_id = sign::pkcs12::open(&p12, "test").unwrap();
+    let signed = session.sign(id, &digital_id, SignOptions { rect: None, ..SignOptions::default() }).unwrap();
+    session.check_save(id, &signed).unwrap();
+    let signed_cos = simplypdf_cos::Document::open(signed).unwrap();
+    assert_eq!(measure::pending_id_repairs(&signed_cos).unwrap(), 0);
+    assert_eq!(measure::pending_id_repairs(&session.get(id).unwrap().editor.as_ref().unwrap().cos).unwrap(), 1);
     assert_eq!(session.get(id).unwrap().measurements().unwrap().measurements.len(), 1);
     assert!(session.get(id).unwrap().measurements_for_export().unwrap_err().contains("Save the PDF"));
     let full = session.save_full_bytes(id).unwrap();
