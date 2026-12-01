@@ -1046,3 +1046,16 @@ fn imported_mixed_axis_units_are_reported_without_rewriting_identity() {
     assert_eq!(normalize_ids(&mut candidate).unwrap(), 0);
     assert_eq!(text(&annot(&candidate, 0, 0).unwrap().1, b"NM"), "legacy-axis");
 }
+
+#[test]
+fn snapshot_refresh_detects_visibility_changes_without_changing_row_identity() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "visibility-row".into() }).unwrap();
+    let original = list(&doc);
+    let token = snapshot_fingerprint(&original).unwrap();
+    let mut hidden = original.clone();
+    hidden.measurements[0].visible = !original.measurements[0].visible;
+    assert_eq!(csv_checked(&original).unwrap(), csv_checked(&hidden).unwrap());
+    assert!(snapshot_needs_refresh(&hidden, Some(&token)).unwrap());
+    assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
+}
