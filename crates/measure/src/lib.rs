@@ -900,6 +900,12 @@ pub const TAKEOFF_COLUMNS: [&str; 14] = [
 /// Export only a complete listing with durable, unambiguous row identifiers.
 /// Call normalize_ids before this for legacy PDFs with missing or duplicate /NM values.
 pub fn csv_checked(listing: &Listing) -> Result<String> {
+    validate_export_listing(listing)?;
+    Ok(csv(&listing.measurements))
+}
+
+/// Validate the shared takeoff contract without allocating a CSV document.
+pub fn validate_export_listing(listing: &Listing) -> Result<()> {
     if listing.truncated {
         return Err(invalid("cannot export an incomplete measurement listing"));
     }
@@ -912,7 +918,7 @@ pub fn csv_checked(listing: &Listing) -> Result<String> {
             return Err(invalid("measurement IDs must be nonempty, control-free and unique before export"));
         }
     }
-    Ok(csv(&listing.measurements))
+    Ok(())
 }
 
 /// Deterministic content fingerprint for detecting takeoff changes before workbook refresh.

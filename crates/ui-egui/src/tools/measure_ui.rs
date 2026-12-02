@@ -683,7 +683,7 @@ fn panel_body(app: &mut SimplyPDFApp, ui: &mut egui::Ui, t: &Tokens) {
 // Resolve the original document at publication time, never the active tab.
 fn checked_export_listing(prepare: Option<impl FnOnce() -> Result<measure::Listing, String>>) -> Result<measure::Listing, String> {
     let listing = prepare.ok_or_else(|| "no such document".to_string())?()?;
-    measure::csv_checked(&listing).map_err(|error| error.to_string())?;
+    measure::validate_export_listing(&listing).map_err(|error| error.to_string())?;
     Ok(listing)
 }
 
