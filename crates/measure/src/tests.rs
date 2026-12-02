@@ -1110,3 +1110,23 @@ fn shared_export_validation_rejects_invalid_listings_without_serialization() {
     }
     assert!(validate_export_listing(&original).is_ok());
 }
+
+#[test]
+fn repaired_row_ids_and_publication_survive_repeated_full_saves() {
+    let mut doc = fixture("", "", &[]);
+    for id in ["", "stable-row", "bad\nkey"] {
+        add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: id.into() }).unwrap();
+    }
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 2);
+    let csv = csv_checked(&listing).unwrap();
+    let token = snapshot_fingerprint(&listing).unwrap();
+    for _ in 0..3 {
+        doc = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+        assert_eq!(pending_id_repairs(&doc).unwrap(), 0);
+        let (reopened, changes) = prepare_export_with_changes(&mut doc).unwrap();
+        assert_eq!(changes, 0);
+        assert_eq!(csv_checked(&reopened).unwrap(), csv);
+        assert!(!snapshot_needs_refresh(&reopened, Some(&token)).unwrap());
+    }
+}
