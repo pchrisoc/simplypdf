@@ -62,7 +62,7 @@ impl Session {
         let mut reopened = simplypdf_cos::Document::open_with_password(bytes.clone(), editor.keys.reopen.as_deref())
             .map_err(|e| EditError::Reopen(e.to_string()))?;
         // Editable unsigned saves must persist repaired measurement identities before disk replacement.
-        if !doc.is_signed() && !doc.permissions().is_some_and(|p| !p.owner) && !reopened.is_modified() {
+        if !doc.is_signed() && !doc.permissions().is_some_and(|p| !p.owner) {
             let pending = simplypdf_measure::pending_id_repairs(&reopened).map_err(|e| EditError::Reopen(e.to_string()))?;
             if pending != 0 {
                 return Err(EditError::Reopen("saved measurement identities require repair".into()));
@@ -85,6 +85,13 @@ impl Session {
             let typed = simplypdf_forms::password_values(&editor.cos);
             let mut reopened =
                 simplypdf_cos::Document::open_with_password(bytes.clone(), keys.reopen.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
+            // Reject invalid save bytes before rebasing the live editing state.
+            if !editor.cos.permissions().is_some_and(|p| !p.owner) && doc.signatures.is_empty() {
+                let pending = simplypdf_measure::pending_id_repairs(&reopened).map_err(|e| EditError::Reopen(e.to_string()))?;
+                if pending != 0 {
+                    return Err(EditError::Reopen("saved measurement identities require repair".into()));
+                }
+            }
             simplypdf_forms::restore_password_values(&mut reopened, &typed).map_err(|e| EditError::Reopen(e.to_string()))?;
             if !typed.is_empty() && doc.info.xfa.is_some() {
                 let mut datasets = None;
