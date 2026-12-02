@@ -1086,3 +1086,27 @@ fn snapshot_refresh_distinguishes_equal_quantity_geometry() {
     assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
     assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
 }
+
+#[test]
+fn shared_export_validation_rejects_invalid_listings_without_serialization() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "valid-row".into() }).unwrap();
+    let original = list(&doc);
+    assert!(validate_export_listing(&original).is_ok());
+    let mut invalid = original.clone();
+    invalid.truncated = true;
+    assert!(validate_export_listing(&invalid).is_err());
+    invalid = original.clone();
+    invalid.measurements.push(original.measurements[0].clone());
+    assert!(validate_export_listing(&invalid).is_err());
+    invalid = original.clone();
+    invalid.measurements[0].id.clear();
+    assert!(validate_export_listing(&invalid).is_err());
+    for value in [f64::NAN, f64::INFINITY, -1.0] {
+        invalid = original.clone();
+        invalid.measurements[0].reading.value = value;
+        assert!(validate_export_listing(&invalid).is_err());
+        assert!(csv_checked(&invalid).is_err());
+    }
+    assert!(validate_export_listing(&original).is_ok());
+}
