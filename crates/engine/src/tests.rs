@@ -6064,6 +6064,11 @@ fn save_persists_imported_measurement_identity_without_mutating_live_graph() {
     let imported = Arc::new(simplypdf_cos::write_full(&cos, &simplypdf_cos::SaveOptions::default()).unwrap());
     let id = session.open("imported.pdf", None, imported.clone(), None).unwrap();
     assert!(session.check_save(id, &imported).is_err());
+    let generation = session.get(id).unwrap().edit_generation();
+    assert!(session.mark_saved(id, imported.clone(), Some("wrong.pdf".into())).is_err());
+    assert_eq!(session.get(id).unwrap().edit_generation(), generation);
+    assert_eq!(session.get(id).unwrap().saved_bytes(), imported);
+    assert!(session.get(id).unwrap().measurements_for_export().is_err());
     session.mark_recovered(id, None);
     // A new edit generation must produce a repaired recovery file without changing the live graph.
     session.doc_mut(id).unwrap().generation += 1;
