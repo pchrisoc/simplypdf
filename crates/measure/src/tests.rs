@@ -1133,3 +1133,22 @@ fn repaired_row_ids_and_publication_survive_repeated_full_saves() {
         assert!(!snapshot_needs_refresh(&reopened, Some(&token)).unwrap());
     }
 }
+
+#[test]
+fn xlsx_exports_reject_invalid_identity_and_accept_repaired_rows_after_reopen() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "bad\nkey".into() }).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("takeoff.xlsx");
+    let invalid = list(&doc);
+    assert!(crate::xlsx::write_new(&path, &invalid.measurements).is_err());
+    assert!(crate::xlsx::write_new_checked(&path, &invalid).is_err());
+    assert!(!path.exists());
+    let (listing, changed) = prepare_export_with_changes(&mut doc).unwrap();
+    assert_eq!(changed, 1);
+    let reopened = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    let persisted = list(&reopened);
+    assert_eq!(persisted.measurements[0].id, listing.measurements[0].id);
+    crate::xlsx::write_new_checked(&path, &persisted).unwrap();
+    crate::xlsx::write_new(&dir.path().join("legacy.xlsx"), &persisted.measurements).unwrap();
+}
