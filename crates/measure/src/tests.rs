@@ -1121,11 +1121,14 @@ fn repaired_row_ids_and_publication_survive_repeated_full_saves() {
     assert_eq!(changed, 2);
     let csv = csv_checked(&listing).unwrap();
     let token = snapshot_fingerprint(&listing).unwrap();
+    let ids: Vec<_> = listing.measurements.iter().map(|row| row.id.clone()).collect();
+    assert_eq!(ids[1], "stable-row");
     for _ in 0..3 {
         doc = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
         assert_eq!(pending_id_repairs(&doc).unwrap(), 0);
         let (reopened, changes) = prepare_export_with_changes(&mut doc).unwrap();
         assert_eq!(changes, 0);
+        assert_eq!(reopened.measurements.iter().map(|row| row.id.clone()).collect::<Vec<_>>(), ids);
         assert_eq!(csv_checked(&reopened).unwrap(), csv);
         assert!(!snapshot_needs_refresh(&reopened, Some(&token)).unwrap());
     }
