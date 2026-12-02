@@ -1073,3 +1073,16 @@ fn snapshot_refresh_distinguishes_csv_escaped_text_collisions() {
     assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
     assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
 }
+
+#[test]
+fn snapshot_refresh_distinguishes_equal_quantity_geometry() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "geometry-row".into() }).unwrap();
+    let original = list(&doc);
+    let mut changed = original.clone();
+    changed.measurements[0].points = vec![[10.0, 10.0], [13.0, 14.0]];
+    assert_eq!(csv_checked(&original).unwrap(), csv_checked(&changed).unwrap());
+    let token = snapshot_fingerprint(&original).unwrap();
+    assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
+    assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
+}
