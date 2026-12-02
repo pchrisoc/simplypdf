@@ -63,10 +63,7 @@ impl Session {
             .map_err(|e| EditError::Reopen(e.to_string()))?;
         // Editable unsigned saves must persist repaired measurement identities before disk replacement.
         if !doc.is_signed() && !doc.permissions().is_some_and(|p| !p.owner) {
-            let pending = simplypdf_measure::pending_id_repairs(&reopened).map_err(|e| EditError::Reopen(e.to_string()))?;
-            if pending != 0 {
-                return Err(EditError::Reopen("saved measurement identities require repair".into()));
-            }
+            validate_saved_ids(&reopened)?;
         }
         let typed = simplypdf_forms::password_values(&editor.cos);
         simplypdf_forms::restore_password_values(&mut reopened, &typed).map_err(|e| EditError::Reopen(e.to_string()))?;
@@ -87,10 +84,7 @@ impl Session {
                 simplypdf_cos::Document::open_with_password(bytes.clone(), keys.reopen.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
             // Reject invalid save bytes before rebasing the live editing state.
             if !editor.cos.permissions().is_some_and(|p| !p.owner) && doc.signatures.is_empty() {
-                let pending = simplypdf_measure::pending_id_repairs(&reopened).map_err(|e| EditError::Reopen(e.to_string()))?;
-                if pending != 0 {
-                    return Err(EditError::Reopen("saved measurement identities require repair".into()));
-                }
+                validate_saved_ids(&reopened)?;
             }
             simplypdf_forms::restore_password_values(&mut reopened, &typed).map_err(|e| EditError::Reopen(e.to_string()))?;
             if !typed.is_empty() && doc.info.xfa.is_some() {
@@ -376,4 +370,13 @@ fn normalize_save_ids(doc: &crate::Document, cos: &mut std::borrow::Cow<'_, simp
         return Ok(0);
     }
     simplypdf_measure::normalize_ids(cos.to_mut()).map_err(|e| EditError::Write(e.to_string()))
+}
+
+// Keep preflight and rebase validation identical.
+fn validate_saved_ids(cos: &simplypdf_cos::Document) -> Result<(), EditError> {
+    let pending = simplypdf_measure::pending_id_repairs(cos).map_err(|e| EditError::Reopen(e.to_string()))?;
+    if pending != 0 {
+        return Err(EditError::Reopen("saved measurement identities require repair".into()));
+    }
+    Ok(())
 }
