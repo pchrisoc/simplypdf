@@ -909,8 +909,13 @@ pub fn validate_export_listing(listing: &Listing) -> Result<()> {
     if listing.truncated {
         return Err(invalid("cannot export an incomplete measurement listing"));
     }
+    validate_export_measurements(&listing.measurements)
+}
+
+/// Validate borrowed measurement rows without copying their geometry or metadata.
+fn validate_export_measurements(measurements: &[Measurement]) -> Result<()> {
     let mut ids = std::collections::HashSet::new();
-    for measurement in &listing.measurements {
+    for measurement in measurements {
         if !measurement.reading.value.is_finite() || measurement.reading.value < 0.0 {
             return Err(invalid("measurement values must be finite and nonnegative before export"));
         }

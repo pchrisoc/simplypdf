@@ -22,7 +22,7 @@ pub fn write_new_checked(path: &Path, listing: &Listing) -> Result<(), String> {
 
 /// Write a workbook beside its destination and publish it only if the path is free.
 pub fn write_new(path: &Path, measurements: &[Measurement]) -> Result<(), String> {
-    crate::validate_export_listing(&Listing { measurements: measurements.to_vec(), ..Listing::default() }).map_err(|e| e.to_string())?;
+    crate::validate_export_measurements(measurements).map_err(|e| e.to_string())?;
     write_snapshot(path, measurements, None)
 }
 
