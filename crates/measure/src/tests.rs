@@ -1200,3 +1200,15 @@ fn borrowed_export_validation_matches_complete_listing_validation() {
     assert!(validate_export_measurements(&invalid.measurements).is_err());
     assert!(validate_export_listing(&original).is_ok());
 }
+
+#[test]
+fn snapshot_refresh_distinguishes_csv_escaped_row_ids() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "=row".into() }).unwrap();
+    let original = list(&doc);
+    let mut changed = original.clone();
+    changed.measurements[0].id = "'=row".into();
+    assert_eq!(csv_checked(&original).unwrap(), csv_checked(&changed).unwrap());
+    let token = snapshot_fingerprint(&original).unwrap();
+    assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
+}
