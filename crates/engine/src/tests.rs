@@ -6104,6 +6104,14 @@ fn save_persists_imported_measurement_identity_without_mutating_live_graph() {
     assert_eq!(listing.measurements[0].id, "simplypdf-measure-1");
     assert!(measure::csv_checked(&listing).unwrap().contains("simplypdf-measure-1"));
     assert_eq!(session.save_bytes(id).unwrap(), saved);
+    let reopened_id = session.open("reopened.pdf", None, saved, None).unwrap();
+    let reopened_listing = session.get(reopened_id).unwrap().measurements_for_export().unwrap();
+    assert_eq!(measure::csv_checked(&reopened_listing).unwrap(), measure::csv_checked(&listing).unwrap());
+    let optimized = session.save_full_bytes(reopened_id).unwrap();
+    session.check_save(reopened_id, &optimized).unwrap();
+    session.mark_saved(reopened_id, optimized, None).unwrap();
+    let optimized_listing = session.get(reopened_id).unwrap().measurements_for_export().unwrap();
+    assert_eq!(measure::csv_checked(&optimized_listing).unwrap(), measure::csv_checked(&listing).unwrap());
 }
 
 #[test]
