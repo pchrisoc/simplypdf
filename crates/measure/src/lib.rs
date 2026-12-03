@@ -962,7 +962,7 @@ pub fn snapshot_fingerprint(listing: &Listing) -> Result<String> {
         }
         // CSV formula escaping is not injective: a literal apostrophe can
         // produce the same cell as an escaped formula. Hash raw text as well.
-        for value in [&measurement.reading.unit, &measurement.label, &measurement.author, &measurement.scale.ratio] {
+        for value in [&measurement.id, &measurement.reading.unit, &measurement.label, &measurement.author, &measurement.scale.ratio] {
             feed(&(value.len() as u64).to_le_bytes());
             feed(value.as_bytes());
         }
