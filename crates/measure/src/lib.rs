@@ -944,6 +944,15 @@ pub fn snapshot_fingerprint(listing: &Listing) -> Result<String> {
     // Visibility is not a CSV column, but affects downstream takeoff selection.
     for measurement in &listing.measurements {
         feed(&[u8::from(measurement.visible)]);
+        // Calibration changes can affect future quantities even when the current value is unchanged.
+        for factor in [measurement.scale.x, measurement.scale.y, measurement.scale.distance_factor, measurement.scale.area_factor] {
+            feed(&factor.to_bits().to_le_bytes());
+        }
+        feed(&[measurement.scale.precision]);
+        for unit in [&measurement.scale.unit, &measurement.scale.area_unit] {
+            feed(&(unit.len() as u64).to_le_bytes());
+            feed(unit.as_bytes());
+        }
         // Equal quantities can describe different locations or shapes.
         feed(&(measurement.points.len() as u64).to_le_bytes());
         for point in &measurement.points {
