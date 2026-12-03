@@ -1088,6 +1088,20 @@ fn snapshot_refresh_distinguishes_equal_quantity_geometry() {
 }
 
 #[test]
+fn snapshot_refresh_detects_calibration_metadata_changes() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 0.0]]), &Meta { date: None, id: "scale-row".into() }).unwrap();
+    let original = list(&doc);
+    let token = snapshot_fingerprint(&original).unwrap();
+    let mut changed = original.clone();
+    changed.measurements[0].scale.y *= 2.0;
+    assert_eq!(csv_checked(&original).unwrap(), csv_checked(&changed).unwrap());
+    assert_eq!(original.measurements[0].id, changed.measurements[0].id);
+    assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
+    assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
+}
+
+#[test]
 fn shared_export_validation_rejects_invalid_listings_without_serialization() {
     let mut doc = fixture("", "", &[]);
     add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "valid-row".into() }).unwrap();
@@ -1185,4 +1199,23 @@ fn borrowed_export_validation_matches_complete_listing_validation() {
     invalid.measurements[0].id.clear();
     assert!(validate_export_measurements(&invalid.measurements).is_err());
     assert!(validate_export_listing(&original).is_ok());
+}
+
+#[test]
+fn snapshot_refresh_rejects_csv_escaped_row_ids() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "stable-row".into() }).unwrap();
+    let original = list(&doc);
+    let token = snapshot_fingerprint(&original).unwrap();
+    for id in ["=row", "'=row", "+row", "-row", "@row"] {
+        let mut changed = original.clone();
+        changed.measurements[0].id = id.into();
+        assert!(csv_checked(&changed).is_err());
+        assert!(snapshot_fingerprint(&changed).is_err());
+        assert!(snapshot_needs_refresh(&changed, Some(&token)).is_err());
+    }
+    let mut changed = original.clone();
+    changed.measurements[0].id = "another-row".into();
+    assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
+    assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
 }
