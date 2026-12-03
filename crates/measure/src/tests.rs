@@ -1152,3 +1152,21 @@ fn xlsx_exports_reject_invalid_identity_and_accept_repaired_rows_after_reopen() 
     crate::xlsx::write_new_checked(&path, &persisted).unwrap();
     crate::xlsx::write_new(&dir.path().join("legacy.xlsx"), &persisted.measurements).unwrap();
 }
+
+#[test]
+fn borrowed_export_validation_matches_complete_listing_validation() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "valid-row".into() }).unwrap();
+    let original = list(&doc);
+    assert!(validate_export_measurements(&original.measurements).is_ok());
+    let mut invalid = original.clone();
+    invalid.measurements.push(original.measurements[0].clone());
+    assert!(validate_export_measurements(&invalid.measurements).is_err());
+    invalid = original.clone();
+    invalid.measurements[0].reading.value = f64::NAN;
+    assert!(validate_export_measurements(&invalid.measurements).is_err());
+    invalid = original.clone();
+    invalid.measurements[0].id.clear();
+    assert!(validate_export_measurements(&invalid.measurements).is_err());
+    assert!(validate_export_listing(&original).is_ok());
+}
