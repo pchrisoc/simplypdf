@@ -23,3 +23,6 @@ tempfile = "3.27"
 [dev-dependencies]
 serde_json = { workspace = true }
 simplypdf-testkit = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+zip = { version = "9.5.1", default-features = false, features = ["deflate"] }
