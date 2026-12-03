@@ -1150,7 +1150,23 @@ fn xlsx_exports_reject_invalid_identity_and_accept_repaired_rows_after_reopen() 
     let persisted = list(&reopened);
     assert_eq!(persisted.measurements[0].id, listing.measurements[0].id);
     crate::xlsx::write_new_checked(&path, &persisted).unwrap();
-    crate::xlsx::write_new(&dir.path().join("legacy.xlsx"), &persisted.measurements).unwrap();
+    let legacy = dir.path().join("legacy.xlsx");
+    crate::xlsx::write_new(&legacy, &persisted.measurements).unwrap();
+
+    // Resolve the actual shared-string index referenced by the row ID cell.
+    for workbook in [&path, &legacy] {
+        use std::io::Read;
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(workbook).unwrap()).unwrap();
+        let mut strings = String::new();
+        archive.by_name("xl/sharedStrings.xml").unwrap().read_to_string(&mut strings).unwrap();
+        let mut sheet = String::new();
+        archive.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut sheet).unwrap();
+        let id = &persisted.measurements[0].id;
+        let entry = format!("<si><t>{id}</t></si>");
+        let index = strings.split("<si>").skip(1).position(|part| format!("<si>{part}").starts_with(&entry)).unwrap();
+        assert!(sheet.contains(&format!("<c r=\"I2\" t=\"s\"><v>{index}</v></c>")));
+        assert!(sheet.contains(&format!("<c r=\"N2\"><v>{TAKEOFF_SCHEMA_VERSION}</v></c>")));
+    }
 }
 
 #[test]
