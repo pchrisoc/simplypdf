@@ -1219,3 +1219,16 @@ fn snapshot_refresh_rejects_csv_escaped_row_ids() {
     assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
     assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
 }
+
+#[test]
+fn snapshot_refresh_tracks_derived_quantities() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "stable-row".into() }).unwrap();
+    let original = list(&doc);
+    let token = snapshot_fingerprint(&original).unwrap();
+    let mut changed = original.clone();
+    changed.measurements[0].reading.area += 1.0;
+    assert_eq!(csv_checked(&original).unwrap(), csv_checked(&changed).unwrap());
+    assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
+    assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
+}
