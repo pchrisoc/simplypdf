@@ -916,6 +916,8 @@ pub fn validate_export_listing(listing: &Listing) -> Result<()> {
 fn validate_export_measurements(measurements: &[Measurement]) -> Result<()> {
     let mut ids = std::collections::HashSet::new();
     for measurement in measurements {
+        measurement.scale.validate()?;
+        check_points(&measurement.points)?;
         if [measurement.reading.value, measurement.reading.length, measurement.reading.area].iter().any(|v| !v.is_finite() || *v < 0.0)
             || [measurement.reading.delta_x, measurement.reading.delta_y, measurement.reading.angle].iter().any(|v| !v.is_finite())
         {
