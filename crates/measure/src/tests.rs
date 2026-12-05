@@ -1232,3 +1232,63 @@ fn snapshot_refresh_tracks_derived_quantities() {
     assert!(snapshot_needs_refresh(&changed, Some(&token)).unwrap());
     assert!(!snapshot_needs_refresh(&original, Some(&token)).unwrap());
 }
+
+#[test]
+fn checked_exports_reject_invalid_derived_quantities() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "stable-row".into() }).unwrap();
+    let original = list(&doc);
+    for (field, value) in [(0, f64::NAN), (1, -1.0), (2, f64::INFINITY), (3, f64::NEG_INFINITY), (4, f64::NAN)] {
+        let mut invalid = original.clone();
+        let reading = &mut invalid.measurements[0].reading;
+        match field {
+            0 => reading.length = value,
+            1 => reading.area = value,
+            2 => reading.delta_x = value,
+            3 => reading.delta_y = value,
+            _ => reading.angle = value,
+        }
+        assert!(validate_export_listing(&invalid).is_err());
+        assert!(csv_checked(&invalid).is_err());
+        assert!(snapshot_fingerprint(&invalid).is_err());
+    }
+    let mut signed = original.clone();
+    signed.measurements[0].reading.delta_x = -3.0;
+    signed.measurements[0].reading.angle = -45.0;
+    assert!(validate_export_listing(&signed).is_ok());
+}
+
+#[test]
+fn checked_exports_reject_invalid_calibration_and_geometry() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "stable-row".into() }).unwrap();
+    let original = list(&doc);
+    assert!(validate_export_listing(&original).is_ok());
+    for field in 0..3 {
+        let mut invalid = original.clone();
+        let row = &mut invalid.measurements[0];
+        match field {
+            0 => row.scale.x = f64::NAN,
+            1 => row.scale.y = 0.0,
+            _ => row.points[0][0] = f64::INFINITY,
+        }
+        assert!(validate_export_listing(&invalid).is_err());
+        assert!(csv_checked(&invalid).is_err());
+        assert!(snapshot_fingerprint(&invalid).is_err());
+    }
+}
+
+#[test]
+fn checked_exports_reject_invalid_vertex_topology() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "stable-row".into() }).unwrap();
+    let original = list(&doc);
+    assert!(csv_checked(&original).is_ok());
+    for points in [vec![[0.0, 0.0]], vec![[0.0, 0.0], [0.0, 0.0]], vec![[0.0, 0.0], [3.0, 4.0], [5.0, 6.0]]] {
+        let mut invalid = original.clone();
+        invalid.measurements[0].points = points;
+        assert!(validate_export_listing(&invalid).is_err());
+        assert!(csv_checked(&invalid).is_err());
+        assert!(snapshot_fingerprint(&invalid).is_err());
+    }
+}
