@@ -916,6 +916,9 @@ pub fn validate_export_listing(listing: &Listing) -> Result<()> {
 fn validate_export_measurements(measurements: &[Measurement]) -> Result<()> {
     let mut ids = std::collections::HashSet::new();
     for measurement in measurements {
+        if measurement.page == usize::MAX || measurement.index == usize::MAX {
+            return Err(invalid("measurement page and annotation index must support one-based export"));
+        }
         measurement.scale.validate()?;
         validate_geometry(measurement.reading.kind, &measurement.points)?;
         if [measurement.reading.value, measurement.reading.length, measurement.reading.area].iter().any(|v| !v.is_finite() || *v < 0.0)
