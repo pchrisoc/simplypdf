@@ -88,8 +88,12 @@ pub fn extrude_breakdown(gross_area: f64, outer_perimeter: f64, openings: &[(f64
 /// contribute exposed interior walls. The caller must verify geometric
 /// containment and non-overlap before passing measured openings.
 pub fn extrude_with_openings(gross_area: f64, outer_perimeter: f64, openings: &[(f64, f64)], depth: f64) -> Result<ExtrudedQuantity> {
-    // Validate the outer geometry and depth even for an empty opening list.
-    extrude(gross_area, outer_perimeter, depth)?;
+    // Validate inputs without multiplying gross area: only net volume must fit.
+    for value in [gross_area, outer_perimeter, depth] {
+        if !value.is_finite() || value < 0.0 {
+            return Err(MeasureError::Invalid("footprint, perimeter and depth must be finite and nonnegative".into()));
+        }
+    }
     let mut net_area = gross_area;
     let mut exposed_perimeter = outer_perimeter;
     for &(area, perimeter) in openings {
@@ -308,6 +312,13 @@ mod tests {
         assert_eq!(empty.opening_area, 0.0);
         assert_eq!(empty.opening_wall_area, 0.0);
         assert!(extrude_breakdown(10.0, 12.0, &[(11.0, 4.0)], 2.0).is_err());
+    }
+
+    #[test]
+    fn openings_allow_representable_net_volume_when_gross_volume_overflows() {
+        let result = extrude_with_openings(f64::MAX, 1.0, &[(f64::MAX / 2.0, 1.0)], 2.0);
+        assert!(result.is_ok());
+        assert!(extrude_with_openings(f64::MAX, 1.0, &[], 2.0).is_err());
     }
 
     #[test]
