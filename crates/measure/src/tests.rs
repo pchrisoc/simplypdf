@@ -1292,3 +1292,22 @@ fn checked_exports_reject_invalid_vertex_topology() {
         assert!(snapshot_fingerprint(&invalid).is_err());
     }
 }
+
+#[test]
+fn checked_exports_reject_overflowing_row_locations() {
+    let mut doc = fixture("", "", &[]);
+    add(&mut doc, &new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]), &Meta { date: None, id: "stable-row".into() }).unwrap();
+    let original = list(&doc);
+    assert!(csv_checked(&original).is_ok());
+    for page in [true, false] {
+        let mut invalid = original.clone();
+        if page {
+            invalid.measurements[0].page = usize::MAX;
+        } else {
+            invalid.measurements[0].index = usize::MAX;
+        }
+        assert!(validate_export_listing(&invalid).is_err());
+        assert!(csv_checked(&invalid).is_err());
+        assert!(snapshot_fingerprint(&invalid).is_err());
+    }
+}
