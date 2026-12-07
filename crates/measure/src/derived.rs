@@ -74,7 +74,9 @@ pub struct ExtrusionBreakdown {
 /// Calculate auditable net volume and separate exterior/interior wall areas.
 pub fn extrude_breakdown(gross_area: f64, outer_perimeter: f64, openings: &[(f64, f64)], depth: f64) -> Result<ExtrusionBreakdown> {
     let net = extrude_with_openings(gross_area, outer_perimeter, openings, depth)?;
-    let opening_area = gross_area - net.footprint_area;
+    // Sum deductions directly: subtracting nearly equal gross and net areas
+    // loses small openings when the footprint is much larger.
+    let opening_area = openings.iter().map(|&(area, _)| area).sum::<f64>();
     let outer_wall_area = outer_perimeter * depth;
     // Sum opening returns directly to avoid cancellation when outer walls dominate.
     let opening_wall_area = openings.iter().try_fold(0.0, |sum, &(_, perimeter)| {
@@ -313,6 +315,13 @@ mod tests {
         assert_eq!(result.volume, 288.0);
         assert_eq!(result.wall_area, 144.0);
         assert_eq!(extrude_with_openings(100.0, 40.0, &[], 3.0), extrude(100.0, 40.0, 3.0));
+    }
+
+    #[test]
+    fn breakdown_preserves_small_opening_area_in_large_footprint() {
+        let result = extrude_breakdown(1e20, 40.0, &[(1.0, 4.0), (2.0, 6.0)], 1.0).expect("valid openings");
+        assert_eq!(result.opening_area, 3.0);
+        assert_eq!(result.opening_wall_area, 10.0);
     }
 
     #[test]
