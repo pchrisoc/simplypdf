@@ -104,7 +104,7 @@ pub fn extrude_with_openings(gross_area: f64, outer_perimeter: f64, openings: &[
     }
     let mut net_area = gross_area;
     let mut deduction = 0.0;
-    let mut opening_perimeter = 0.0;
+    let mut opening_wall_area = 0.0;
     for &(area, perimeter) in openings {
         if !area.is_finite() || !perimeter.is_finite() || area < 0.0 || perimeter < 0.0 {
             return Err(MeasureError::Invalid("opening area and perimeter must be finite and nonnegative".into()));
@@ -117,15 +117,15 @@ pub fn extrude_with_openings(gross_area: f64, outer_perimeter: f64, openings: &[
             return Err(MeasureError::Invalid("openings exceed the available footprint area".into()));
         }
         net_area = gross_area - deduction;
-        opening_perimeter += perimeter;
-        if !opening_perimeter.is_finite() {
-            return Err(MeasureError::Invalid("opening perimeters exceed supported numeric range".into()));
+        opening_wall_area += perimeter * depth;
+        if !opening_wall_area.is_finite() {
+            return Err(MeasureError::Invalid("opening wall area exceeds supported numeric range".into()));
         }
     }
     // Scale the two perimeter contributions separately: their unscaled sum
     // can overflow even when the final wall area is representable.
     let mut result = extrude(net_area, outer_perimeter, depth)?;
-    result.wall_area += opening_perimeter * depth;
+    result.wall_area += opening_wall_area;
     if !result.wall_area.is_finite() {
         return Err(MeasureError::Invalid("derived quantity exceeds supported numeric range".into()));
     }
