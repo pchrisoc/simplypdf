@@ -151,6 +151,9 @@ impl Scale {
         if multiplier == 1.0 {
             return Ok(self);
         }
+        if distance(a, b) < 1e-6 {
+            return Err(invalid("vertical calibration needs two distinct points"));
+        }
         if (b[0] - a[0]).abs() > (b[1] - a[1]).abs() {
             self.y *= multiplier;
         } else {
