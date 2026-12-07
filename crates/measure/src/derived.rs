@@ -122,7 +122,14 @@ pub fn extrude_with_openings(gross_area: f64, outer_perimeter: f64, openings: &[
             return Err(MeasureError::Invalid("opening perimeters exceed supported numeric range".into()));
         }
     }
-    extrude(net_area, outer_perimeter + opening_perimeter, depth)
+    // Scale the two perimeter contributions separately: their unscaled sum
+    // can overflow even when the final wall area is representable.
+    let mut result = extrude(net_area, outer_perimeter, depth)?;
+    result.wall_area += opening_perimeter * depth;
+    if !result.wall_area.is_finite() {
+        return Err(MeasureError::Invalid("derived quantity exceeds supported numeric range".into()));
+    }
+    Ok(result)
 }
 
 /// Derive quantities for a rectangular room with rectangular through-openings.
@@ -360,6 +367,13 @@ mod tests {
     fn openings_accumulate_small_perimeters_before_adding_outer_boundary() {
         let result = extrude_with_openings(100.0, 1e16, &[(1.0, 1.0); 8], 1.0).expect("valid openings");
         assert_eq!(result.wall_area, 1e16 + 8.0);
+    }
+
+    #[test]
+    fn opening_walls_allow_representable_scaled_perimeter() {
+        let result = extrude_with_openings(10.0, f64::MAX, &[(1.0, f64::MAX)], 0.25).expect("scaled walls");
+        assert_eq!(result.wall_area, f64::MAX / 2.0);
+        assert!(extrude_with_openings(10.0, f64::MAX, &[(1.0, f64::MAX)], 1.0).is_err());
     }
 
     #[test]
