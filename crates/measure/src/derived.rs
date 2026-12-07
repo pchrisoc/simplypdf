@@ -50,6 +50,12 @@ pub fn extrude_converted(area: f64, perimeter: f64, depth: f64, area_scale: f64,
             return Err(MeasureError::Invalid(format!("{name} must be finite and positive")));
         }
     }
+    // Validate before conversion so negative subnormal inputs cannot round to -0.0.
+    for value in [area, perimeter, depth] {
+        if !value.is_finite() || value < 0.0 {
+            return Err(MeasureError::Invalid("source quantities must be finite and nonnegative".into()));
+        }
+    }
     extrude(area * area_scale, perimeter * perimeter_scale, depth * depth_scale)
 }
 
@@ -262,6 +268,15 @@ mod tests {
         let metric = extrude(9.290304, 12.192, 3.048).expect("metric");
         assert!((converted.volume - metric.volume).abs() < 1e-10);
         assert!((converted.wall_area - metric.wall_area).abs() < 1e-10);
+    }
+
+    #[test]
+    fn converted_extrusion_rejects_negative_inputs_even_when_conversion_underflows() {
+        let tiny = -f64::from_bits(1);
+        assert!(extrude_converted(tiny, 1.0, 1.0, 0.5, 1.0, 1.0).is_err());
+        assert!(extrude_converted(1.0, tiny, 1.0, 1.0, 0.5, 1.0).is_err());
+        assert!(extrude_converted(1.0, 1.0, tiny, 1.0, 1.0, 0.5).is_err());
+        assert!(extrude_converted(0.0, 1.0, 1.0, 0.5, 1.0, 1.0).is_ok());
     }
 
     #[test]
