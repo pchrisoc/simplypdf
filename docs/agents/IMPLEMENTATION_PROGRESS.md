@@ -397,3 +397,5 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 - GitHub-only implementation; no local Cargo execution. No PR-head workflow runs returned at first check for `0ba8909`. Recheck latest head, diagnose failures and obtain completed passing CI before merging. Desktop depth UI, persisted PDF fields, CLI/MCP, XLSX exports and end-to-end acceptance remain open. ENG-06.05 stays unchecked.
 
 - 2026-12-06: PR #93 `caa3937327cd7648795e8246a7c0dc2bfe9617e3` validates gross inputs without premature gross-volume overflow; regression checks representable net volume and rejects overflowing final volume. CI unverified. Next: integrate derived quantities into desktop measurement inputs and persistence; ENG-06.05 remains incomplete.
+
+- 2026-12-06 — ENG-06.05: `4cbe35981a49f59858e7346dbfb00516347c1700` validates source quantities before conversion, with regression coverage for negative subnormal inputs rounding to negative zero. CI not verified; acceptance remains open. Next: connect calibrated polygon extrusion to desktop measurement inputs and persistence.
