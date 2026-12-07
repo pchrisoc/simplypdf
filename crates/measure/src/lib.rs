@@ -434,8 +434,8 @@ pub fn add(doc: &mut Document, new: &NewMeasurement, meta: &Meta) -> Result<usiz
     if info.value <= 0.0 {
         return Err(invalid("measurement must have a positive length or area"));
     }
-    if new.label.len() > 512 || new.author.len() > 512 {
-        return Err(invalid("measurement label and author must be at most 512 bytes"));
+    if [&new.label, &new.author].iter().any(|value| value.len() > 512 || value.chars().any(char::is_control)) {
+        return Err(invalid("measurement label and author must be at most 512 printable bytes"));
     }
     let shape = match new.kind {
         Kind::Distance => Shape::Line {
