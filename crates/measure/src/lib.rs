@@ -540,6 +540,9 @@ pub fn update(doc: &mut Document, page: usize, index: usize, patch: &Measurement
         }
     }
     let reading = reading(kind, &m.points, &m.scale)?;
+    if reading.value <= 0.0 {
+        return Err(invalid("measurement must have a positive length or area"));
+    }
     d.set(b"Measure".to_vec(), Object::Dict(m.scale.dictionary()?));
     d.set(b"Contents".to_vec(), PdfString::text(&reading.label));
     d.set(b"PCMeasureValue".to_vec(), PdfString::text(&reading.label));
