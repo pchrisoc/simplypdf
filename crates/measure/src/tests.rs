@@ -917,3 +917,16 @@ fn publication_state_rejects_malformed_same_version_tokens() {
     let stale = format!("{prefix}0000000000000000");
     assert_eq!(snapshot_status(&listing, Some(&stale)).unwrap().publication_state, PublicationState::Stale);
 }
+
+#[test]
+fn imported_mixed_coordinate_units_are_rejected() {
+    let doc = fixture("", "", &[]);
+    let scale = Scale { y: 3.0, ..Scale::new(2.0, "m", 2).unwrap() };
+    let mut dict = scale.dictionary().unwrap();
+    assert_eq!(Scale::read(&doc, &Object::Dict(dict.clone())).unwrap(), scale);
+    let mut y = Dict::new();
+    y.set(b"U".to_vec(), PdfString::text("ft"));
+    y.set(b"C".to_vec(), Object::Real(3.0));
+    dict.set(b"Y".to_vec(), Object::Array(vec![Object::Dict(y)]));
+    assert!(Scale::read(&doc, &Object::Dict(dict)).is_err());
+}
