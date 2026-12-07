@@ -241,7 +241,11 @@ impl Scale {
             if y_unit != unit {
                 return Err(invalid("different X and Y coordinate units are not supported yet"));
             }
-            y * d.get(b"CYX").and_then(Object::as_f64).ok_or_else(|| invalid("Y scale requires CYX for lengths and areas"))?
+            let cyx = d.get(b"CYX").and_then(Object::as_f64).ok_or_else(|| invalid("Y scale requires CYX for lengths and areas"))?;
+            if !y.is_finite() || y <= 0.0 || !cyx.is_finite() || cyx <= 0.0 {
+                return Err(invalid("Y and CYX conversion factors must be finite and positive"));
+            }
+            y * cyx
         } else {
             x
         };
