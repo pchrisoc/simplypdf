@@ -313,6 +313,15 @@ mod tests {
     }
 
     #[test]
+    fn multiple_opening_returns_allow_representable_scaled_area() {
+        let openings = [(1.0, f64::MAX), (1.0, f64::MAX)];
+        let result = extrude_breakdown(10.0, 0.0, &openings, 0.25).expect("representable returns");
+        assert_eq!(result.net.wall_area, f64::MAX / 2.0);
+        assert_eq!(result.opening_wall_area, result.net.wall_area);
+        assert!(extrude_with_openings(10.0, 0.0, &openings, 1.0).is_err());
+    }
+
+    #[test]
     fn zero_depth_produces_zero_derived_quantities() {
         let result = extrude(20.0, 18.0, 0.0).expect("zero depth");
         assert_eq!(result.volume, 0.0);
