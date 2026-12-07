@@ -103,6 +103,7 @@ pub fn extrude_with_openings(gross_area: f64, outer_perimeter: f64, openings: &[
         }
     }
     let mut net_area = gross_area;
+    let mut deduction = 0.0;
     let mut exposed_perimeter = outer_perimeter;
     for &(area, perimeter) in openings {
         if !area.is_finite() || !perimeter.is_finite() || area < 0.0 || perimeter < 0.0 {
@@ -111,7 +112,11 @@ pub fn extrude_with_openings(gross_area: f64, outer_perimeter: f64, openings: &[
         if area > net_area {
             return Err(MeasureError::Invalid("openings exceed the available footprint area".into()));
         }
-        net_area -= area;
+        deduction += area;
+        if !deduction.is_finite() || deduction > gross_area {
+            return Err(MeasureError::Invalid("openings exceed the available footprint area".into()));
+        }
+        net_area = gross_area - deduction;
         exposed_perimeter += perimeter;
         if !exposed_perimeter.is_finite() {
             return Err(MeasureError::Invalid("opening perimeters exceed supported numeric range".into()));
@@ -343,6 +348,12 @@ mod tests {
         let result = extrude_with_openings(f64::MAX, 1.0, &[(f64::MAX / 2.0, 1.0)], 2.0);
         assert!(result.is_ok());
         assert!(extrude_with_openings(f64::MAX, 1.0, &[], 2.0).is_err());
+    }
+
+    #[test]
+    fn openings_accumulate_small_deductions_before_subtracting() {
+        let result = extrude_with_openings(1e16, 0.0, &[(1.0, 0.0); 8], 1.0).expect("valid openings");
+        assert_eq!(result.footprint_area, 1e16 - 8.0);
     }
 
     #[test]
