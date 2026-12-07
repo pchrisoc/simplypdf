@@ -966,3 +966,12 @@ fn measurement_creation_rejects_control_text_without_adding_annotation() {
     add(&mut doc, &measurement, &meta).unwrap();
     assert_eq!(list(&doc).measurements[0].author, "André");
 }
+
+#[test]
+fn vertical_calibration_rejects_coincident_points() {
+    let scale = Scale::default();
+    assert!(scale.clone().with_vertical_multiplier([0.0, 0.0], [0.0, 0.0], 2.0).is_err());
+    assert!(scale.clone().with_vertical_multiplier([0.0, 0.0], [1e-8, 0.0], 2.0).is_err());
+    assert!(scale.clone().with_vertical_multiplier([0.0, 0.0], [10.0, 0.0], 2.0).is_ok());
+    assert_eq!(scale.clone().with_vertical_multiplier([0.0, 0.0], [0.0, 0.0], 1.0).ok(), Some(scale));
+}
