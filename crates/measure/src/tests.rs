@@ -950,3 +950,19 @@ fn imported_vertical_factors_cannot_cancel_invalid_signs() {
         }
     }
 }
+
+#[test]
+fn measurement_creation_rejects_control_text_without_adding_annotation() {
+    let mut doc = fixture("", "", &[]);
+    let meta = Meta { date: None, id: "text-validation".into() };
+    let mut measurement = new(Kind::Distance, vec![[0.0, 0.0], [3.0, 4.0]]);
+    measurement.label = "Room\n1".into();
+    assert!(add(&mut doc, &measurement, &meta).is_err());
+    measurement.label = "Room 1".into();
+    measurement.author = "A\tB".into();
+    assert!(add(&mut doc, &measurement, &meta).is_err());
+    assert!(list(&doc).measurements.is_empty());
+    measurement.author = "André".into();
+    add(&mut doc, &measurement, &meta).unwrap();
+    assert_eq!(list(&doc).measurements[0].author, "André");
+}
