@@ -399,3 +399,5 @@ Repository: `pchrisoc/simplypdf`; integration branch: `main`.
 - 2026-12-06: PR #93 `caa3937327cd7648795e8246a7c0dc2bfe9617e3` validates gross inputs without premature gross-volume overflow; regression checks representable net volume and rejects overflowing final volume. CI unverified. Next: integrate derived quantities into desktop measurement inputs and persistence; ENG-06.05 remains incomplete.
 
 - 2026-12-06 — ENG-06.05: `4cbe35981a49f59858e7346dbfb00516347c1700` validates source quantities before conversion, with regression coverage for negative subnormal inputs rounding to negative zero. CI not verified; acceptance remains open. Next: connect calibrated polygon extrusion to desktop measurement inputs and persistence.
+
+- ENG-06.05: `5e6c86eadda6ba6bb56c1389fbb1227a9e36b627` sums opening areas directly to preserve small deductions in large footprints; regression in `crates/measure/src/derived.rs`. CI pending; no acceptance checkbox changed. Next: connect calibrated polygon extrusion to desktop measurement inputs and persistence.
