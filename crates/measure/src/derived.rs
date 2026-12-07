@@ -56,7 +56,13 @@ pub fn extrude_converted(area: f64, perimeter: f64, depth: f64, area_scale: f64,
             return Err(MeasureError::Invalid("source quantities must be finite and nonnegative".into()));
         }
     }
-    extrude(area * area_scale, perimeter * perimeter_scale, depth * depth_scale)
+    let converted = [area * area_scale, perimeter * perimeter_scale, depth * depth_scale];
+    for (source, target) in [area, perimeter, depth].into_iter().zip(converted) {
+        if source > 0.0 && target == 0.0 {
+            return Err(MeasureError::Invalid("unit conversion underflows a positive quantity".into()));
+        }
+    }
+    extrude(converted[0], converted[1], converted[2])
 }
 
 /// Quantity breakdown separating external walls and opening returns.
