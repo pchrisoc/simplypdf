@@ -930,3 +930,23 @@ fn imported_mixed_coordinate_units_are_rejected() {
     dict.set(b"Y".to_vec(), Object::Array(vec![Object::Dict(y)]));
     assert!(Scale::read(&doc, &Object::Dict(dict)).is_err());
 }
+
+#[test]
+fn imported_vertical_factors_cannot_cancel_invalid_signs() {
+    let doc = fixture("", "", &[]);
+    let scale = Scale { y: 3.0, ..Scale::new(2.0, "m", 2).unwrap() };
+    for (y, cyx) in [(3.0, 2.0), (-3.0, -2.0), (0.0, 2.0), (3.0, 0.0)] {
+        let mut dict = scale.dictionary().unwrap();
+        let mut format = Dict::new();
+        format.set(b"U".to_vec(), PdfString::text("m"));
+        format.set(b"C".to_vec(), Object::Real(y));
+        dict.set(b"Y".to_vec(), Object::Array(vec![Object::Dict(format)]));
+        dict.set(b"CYX".to_vec(), Object::Real(cyx));
+        let result = Scale::read(&doc, &Object::Dict(dict));
+        if y > 0.0 && cyx > 0.0 {
+            assert_eq!(result.unwrap().y, 6.0);
+        } else {
+            assert!(result.is_err());
+        }
+    }
+}
