@@ -25,7 +25,8 @@ jobs:
     with:
       app-name: simplypdf
       app-title: SimplyPDF
-      publish: true
+      # Keep releases in draft until exact-commit platform and smoke evidence is verified.
+      publish: false
       macos-runner: macos-15
       craft-fonts-ref: b076417b5880bd4154bd22f00695b1d28c6bea83
       version: ${{ inputs.version }}
