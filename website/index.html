@@ -49,10 +49,12 @@
       const tiles = document.querySelectorAll('[data-platform]');
       const patterns = {windows: /(?:x64|x86_64|amd64).*\.msi$/i, macos: /\.dmg$/i, linux: /(?:amd64|x86_64|x64)\.deb$/i};
       let releases = [];
+      let lookupFailed = false;
       try {
         const response = await fetch('https://api.github.com/repos/pchrisoc/simplypdf/releases?per_page=30', {headers: {Accept: 'application/vnd.github+json'}});
-        if (response.ok) releases = (await response.json()).filter(r => !r.draft);
-      } catch (_) {}
+        if (!response.ok) throw new Error('Release API HTTP ' + response.status);
+        releases = (await response.json()).filter(r => !r.draft);
+      } catch (_) { lookupFailed = true; }
       for (const tile of tiles) {
         const platform = tile.dataset.platform;
         const matches = releases.map(release => ({release, asset: (release.assets || []).find(a => patterns[platform].test(a.name) && a.state === 'uploaded' && a.browser_download_url.startsWith('https://github.com/pchrisoc/simplypdf/releases/download/'))})).filter(match => match.asset);
@@ -65,7 +67,8 @@
           tile.setAttribute('aria-label', 'Download ' + asset.name);
           action.textContent = (match.release.prerelease ? 'Download beta ' : 'Download ') + match.release.tag_name;
         } else {
-          action.textContent = 'Installer unavailable';
+          action.textContent = lookupFailed ? 'Unable to check downloads' : 'Installer unavailable';
+          tile.setAttribute('aria-label', action.textContent);
         }
       }
     })();
